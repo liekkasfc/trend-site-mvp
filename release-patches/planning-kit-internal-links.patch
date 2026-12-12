@@ -1,0 +1,477 @@
+--- a/index.html
++++ b/index.html
+@@ -45,7 +45,7 @@
+               page_path: "/",
+               page_title: "SaaS product demo video workflow | Automiora",
+               event_label: element.dataset.ga4Label || '',
+-              cta_title: "Product Demo Workflow Pack"
++              cta_title: element.dataset.ga4CtaTitle || "Product Demo Workflow Pack"
+             };
+             if (element.dataset.ga4Event === 'affiliate_click') {
+               eventParams.affiliate_program = element.dataset.affiliateProgram || '';
+@@ -1272,6 +1272,61 @@
+         }
+         h1 {
+           font-size: clamp(2.55rem, 12vw, 3.25rem);
++        }
++      }
++      .planning-kit-card {
++        display: grid;
++        gap: 24px;
++        grid-template-columns: minmax(0, 1.25fr) minmax(260px, 0.75fr);
++        align-items: center;
++        padding: 26px;
++        border: 1px solid rgba(95, 111, 255, 0.22);
++        border-radius: 16px;
++        background: linear-gradient(135deg, rgba(95, 111, 255, 0.08) 0%, rgba(255, 255, 255, 0.98) 60%);
++        box-shadow: var(--card-shadow);
++      }
++      .planning-kit-copy h2 {
++        margin: 10px 0 10px;
++      }
++      .planning-kit-list {
++        margin: 14px 0 0;
++        padding-left: 20px;
++        display: grid;
++        gap: 6px;
++      }
++      .planning-kit-offer {
++        padding: 20px;
++        border: 1px solid rgba(17, 24, 39, 0.1);
++        border-radius: 14px;
++        background: #ffffff;
++      }
++      .planning-kit-price {
++        font-size: 2rem;
++        line-height: 1.1;
++        font-weight: 800;
++        color: var(--text-strong);
++        margin: 6px 0 8px;
++      }
++      .planning-kit-price span {
++        font-size: 0.92rem;
++        font-weight: 600;
++        color: var(--text-muted);
++      }
++      .planning-kit-offer .cta-button {
++        width: 100%;
++        text-align: center;
++        margin-top: 12px;
++      }
++      .planning-kit-note {
++        margin-top: 10px;
++        font-size: 0.88rem;
++        line-height: 1.5;
++        color: var(--text-muted);
++      }
++      @media (max-width: 860px) {
++        .planning-kit-card {
++          grid-template-columns: 1fr;
++          padding: 20px;
+         }
+       }
+     </style>
+@@ -1357,6 +1412,36 @@
+     </header>
+     <main>
+       
++    <section class="homepage-section homepage-section--planning-kit" data-home-section="planning-kit" aria-label="Automiora SaaS Demo Planning Kit">
++      <div class="planning-kit-card">
++        <div class="planning-kit-copy">
++          <p class="eyebrow">Editable planning kit · One-time download</p>
++          <h2>Automiora SaaS Demo Planning Kit</h2>
++          <p>Plan a 15–60 second SaaS product demo in one working session instead of burning credits on trial-and-error prompts. Start from blank worksheets or adapt the complete filled PulseDesk example.</p>
++          <ul class="planning-kit-list">
++            <li>Editable storyboard and 12-prompt matrix in a 9-tab workbook</li>
++            <li>24-check review checklist and demo cost budget worksheet</li>
++            <li>CSV and Markdown exports plus a filled fictional example</li>
++          </ul>
++        </div>
++        <aside class="planning-kit-offer" aria-label="Planning kit offer">
++          <p class="meta-label">One-time purchase · No subscription</p>
++          <p class="planning-kit-price">$9.90 USD <span>· USD 9.90 one-time</span></p>
++          <p>Works in Excel, Google Sheets, Apple Numbers, CSV, and Markdown.</p>
++          <a
++            class="cta-button"
++            href="/planning-kit/"
++            data-ga4-event="asset_cta_click"
++            data-ga4-label="Automiora SaaS Demo Planning Kit ($9.90 USD)"
++            data-ga4-cta-title="Automiora SaaS Demo Planning Kit"
++          >
++            View the Planning Kit ($9.90 USD)
++          </a>
++          <p class="planning-kit-note">Verified orders receive a private ZIP download link. 7-day full refund.</p>
++        </aside>
++      </div>
++    </section>
++
+     <section class="homepage-section homepage-section--inputs" data-home-section="starting-inputs">
+       <div class="section-heading">
+         <div>
+@@ -1521,6 +1606,7 @@
+         </div>
+       </div>
+       <div class="deep-link-row" aria-label="Related deep-dive pages">
++        <a href="/planning-kit/" data-ga4-event="asset_cta_click" data-ga4-label="Automiora SaaS Demo Planning Kit ($9.90 USD) — Deep Links" data-ga4-cta-title="Automiora SaaS Demo Planning Kit">Planning Kit ($9.90 USD)</a>
+         <a href="/templates/">Templates</a>
+         <a href="/pricing/">Pricing boundary</a>
+         <a href="/free-vs-paid/">Free vs paid</a>
+--- a/best-tools/index.html
++++ b/best-tools/index.html
+@@ -45,7 +45,7 @@
+               page_path: "/best-tools/",
+               page_title: "Best AI product demo tools for SaaS teams",
+               event_label: element.dataset.ga4Label || '',
+-              cta_title: "Open the Product Demo Comparison Worksheet"
++              cta_title: element.dataset.ga4CtaTitle || "Open the Product Demo Comparison Worksheet"
+             };
+             if (element.dataset.ga4Event === 'affiliate_click') {
+               eventParams.affiliate_program = element.dataset.affiliateProgram || '';
+@@ -722,6 +722,58 @@
+       }
+       footer {
+         padding: 0 0 36px;
++      }
++      .planning-kit-section {
++        border-color: rgba(95, 111, 255, 0.2);
++        background: linear-gradient(135deg, rgba(95, 111, 255, 0.08) 0%, rgba(255, 255, 255, 0.98) 60%);
++      }
++      .planning-kit-grid {
++        display: grid;
++        gap: 24px;
++        grid-template-columns: minmax(0, 1.25fr) minmax(260px, 0.75fr);
++        align-items: center;
++      }
++      .planning-kit-copy h2 {
++        margin-top: 10px;
++      }
++      .planning-kit-list {
++        margin-top: 12px;
++        display: grid;
++        gap: 6px;
++      }
++      .planning-kit-offer {
++        padding: 20px;
++        border: 1px solid rgba(17, 24, 39, 0.1);
++        border-radius: 18px;
++        background: #ffffff;
++        box-shadow: 0 10px 24px rgba(35, 42, 69, 0.06);
++      }
++      .planning-kit-price {
++        font-size: 2rem;
++        line-height: 1.1;
++        font-weight: 800;
++        color: var(--text-strong);
++        margin: 6px 0 8px;
++      }
++      .planning-kit-price span {
++        font-size: 0.92rem;
++        font-weight: 600;
++        color: var(--text-muted);
++      }
++      .planning-kit-offer .cta-button {
++        width: 100%;
++        text-align: center;
++      }
++      .planning-kit-note {
++        margin-top: 10px;
++        font-size: 0.88rem;
++        line-height: 1.5;
++        color: var(--text-muted);
++      }
++      @media (max-width: 720px) {
++        .planning-kit-grid {
++          grid-template-columns: 1fr;
++        }
+       }
+     </style>
+   </head>
+@@ -819,6 +871,36 @@
+       </div>
+     </section>
+   
++    <section class="planning-kit-section" aria-label="Automiora SaaS Demo Planning Kit">
++      <div class="planning-kit-grid">
++        <div class="planning-kit-copy">
++          <p class="eyebrow">Editable planning kit · One-time download</p>
++          <h2>Automiora SaaS Demo Planning Kit</h2>
++          <p>Before spending credits testing Luma, Kling, Runway, or Pika, structure your 15–60 second SaaS product demo in one working session. Start from blank templates or follow the complete filled example.</p>
++          <ul class="planning-kit-list">
++            <li>Editable storyboard and 12-prompt matrix in a 9-tab workbook</li>
++            <li>24-check review checklist and cost budget worksheet</li>
++            <li>CSV and Markdown exports plus a filled fictional PulseDesk example</li>
++          </ul>
++        </div>
++        <aside class="planning-kit-offer" aria-label="Planning kit offer">
++          <p class="meta-label">One-time purchase · No subscription</p>
++          <p class="planning-kit-price">$9.90 USD <span>· USD 9.90 one-time</span></p>
++          <p>Works in Excel, Google Sheets, Apple Numbers, CSV, and Markdown.</p>
++          <a
++            class="cta-button"
++            href="/planning-kit/"
++            data-ga4-event="asset_cta_click"
++            data-ga4-label="Automiora SaaS Demo Planning Kit ($9.90 USD)"
++            data-ga4-cta-title="Automiora SaaS Demo Planning Kit"
++          >
++            View the Planning Kit ($9.90 USD)
++          </a>
++          <p class="planning-kit-note">Verified orders receive a private ZIP download link. 7-day full refund.</p>
++        </aside>
++      </div>
++    </section>
++  
+     <section class="tool-ranking-section">
+       <div class="section-heading">
+         <div>
+--- a/pricing/index.html
++++ b/pricing/index.html
+@@ -45,7 +45,7 @@
+               page_path: "/pricing/",
+               page_title: "AI product demo video pricing and hidden retry costs",
+               event_label: element.dataset.ga4Label || '',
+-              cta_title: "Compare Product Demo Costs"
++              cta_title: element.dataset.ga4CtaTitle || "Compare Product Demo Costs"
+             };
+             if (element.dataset.ga4Event === 'affiliate_click') {
+               eventParams.affiliate_program = element.dataset.affiliateProgram || '';
+@@ -722,6 +722,58 @@
+       }
+       footer {
+         padding: 0 0 36px;
++      }
++      .planning-kit-section {
++        border-color: rgba(95, 111, 255, 0.2);
++        background: linear-gradient(135deg, rgba(95, 111, 255, 0.08) 0%, rgba(255, 255, 255, 0.98) 60%);
++      }
++      .planning-kit-grid {
++        display: grid;
++        gap: 24px;
++        grid-template-columns: minmax(0, 1.25fr) minmax(260px, 0.75fr);
++        align-items: center;
++      }
++      .planning-kit-copy h2 {
++        margin-top: 10px;
++      }
++      .planning-kit-list {
++        margin-top: 12px;
++        display: grid;
++        gap: 6px;
++      }
++      .planning-kit-offer {
++        padding: 20px;
++        border: 1px solid rgba(17, 24, 39, 0.1);
++        border-radius: 18px;
++        background: #ffffff;
++        box-shadow: 0 10px 24px rgba(35, 42, 69, 0.06);
++      }
++      .planning-kit-price {
++        font-size: 2rem;
++        line-height: 1.1;
++        font-weight: 800;
++        color: var(--text-strong);
++        margin: 6px 0 8px;
++      }
++      .planning-kit-price span {
++        font-size: 0.92rem;
++        font-weight: 600;
++        color: var(--text-muted);
++      }
++      .planning-kit-offer .cta-button {
++        width: 100%;
++        text-align: center;
++      }
++      .planning-kit-note {
++        margin-top: 10px;
++        font-size: 0.88rem;
++        line-height: 1.5;
++        color: var(--text-muted);
++      }
++      @media (max-width: 720px) {
++        .planning-kit-grid {
++          grid-template-columns: 1fr;
++        }
+       }
+     </style>
+   </head>
+@@ -826,6 +878,36 @@
+       </div>
+     </section>
+   
++    <section class="planning-kit-section" aria-label="Automiora SaaS Demo Planning Kit">
++      <div class="planning-kit-grid">
++        <div class="planning-kit-copy">
++          <p class="eyebrow">Editable planning kit · One-time download</p>
++          <h2>Automiora SaaS Demo Planning Kit</h2>
++          <p>Estimate credits, retries, and review overhead before committing to recurring video tool plans. Plan your 15–60 second SaaS demo with blank worksheets or the complete filled example.</p>
++          <ul class="planning-kit-list">
++            <li>Editable storyboard and 12-prompt matrix in a 9-tab workbook</li>
++            <li>24-check review checklist and cost budget worksheet</li>
++            <li>CSV and Markdown exports plus a filled fictional PulseDesk example</li>
++          </ul>
++        </div>
++        <aside class="planning-kit-offer" aria-label="Planning kit offer">
++          <p class="meta-label">One-time purchase · No subscription</p>
++          <p class="planning-kit-price">$9.90 USD <span>· USD 9.90 one-time</span></p>
++          <p>Works in Excel, Google Sheets, Apple Numbers, CSV, and Markdown.</p>
++          <a
++            class="cta-button"
++            href="/planning-kit/"
++            data-ga4-event="asset_cta_click"
++            data-ga4-label="Automiora SaaS Demo Planning Kit ($9.90 USD)"
++            data-ga4-cta-title="Automiora SaaS Demo Planning Kit"
++          >
++            View the Planning Kit ($9.90 USD)
++          </a>
++          <p class="planning-kit-note">Verified orders receive a private ZIP download link. 7-day full refund.</p>
++        </aside>
++      </div>
++    </section>
++  
+     <section>
+       <h2>Core verdicts</h2>
+       <div class="card-grid">
+--- a/hire/ai-video-editor/index.html
++++ b/hire/ai-video-editor/index.html
+@@ -45,7 +45,7 @@
+               page_path: "/hire/ai-video-editor/",
+               page_title: "Hire a SaaS product demo video editor",
+               event_label: element.dataset.ga4Label || '',
+-              cta_title: "Browse Product Demo Editors"
++              cta_title: element.dataset.ga4CtaTitle || "Browse Product Demo Editors"
+             };
+             if (element.dataset.ga4Event === 'affiliate_click') {
+               eventParams.affiliate_program = element.dataset.affiliateProgram || '';
+@@ -722,6 +722,58 @@
+       }
+       footer {
+         padding: 0 0 36px;
++      }
++      .planning-kit-section {
++        border-color: rgba(95, 111, 255, 0.2);
++        background: linear-gradient(135deg, rgba(95, 111, 255, 0.08) 0%, rgba(255, 255, 255, 0.98) 60%);
++      }
++      .planning-kit-grid {
++        display: grid;
++        gap: 24px;
++        grid-template-columns: minmax(0, 1.25fr) minmax(260px, 0.75fr);
++        align-items: center;
++      }
++      .planning-kit-copy h2 {
++        margin-top: 10px;
++      }
++      .planning-kit-list {
++        margin-top: 12px;
++        display: grid;
++        gap: 6px;
++      }
++      .planning-kit-offer {
++        padding: 20px;
++        border: 1px solid rgba(17, 24, 39, 0.1);
++        border-radius: 18px;
++        background: #ffffff;
++        box-shadow: 0 10px 24px rgba(35, 42, 69, 0.06);
++      }
++      .planning-kit-price {
++        font-size: 2rem;
++        line-height: 1.1;
++        font-weight: 800;
++        color: var(--text-strong);
++        margin: 6px 0 8px;
++      }
++      .planning-kit-price span {
++        font-size: 0.92rem;
++        font-weight: 600;
++        color: var(--text-muted);
++      }
++      .planning-kit-offer .cta-button {
++        width: 100%;
++        text-align: center;
++      }
++      .planning-kit-note {
++        margin-top: 10px;
++        font-size: 0.88rem;
++        line-height: 1.5;
++        color: var(--text-muted);
++      }
++      @media (max-width: 720px) {
++        .planning-kit-grid {
++          grid-template-columns: 1fr;
++        }
+       }
+     </style>
+   </head>
+@@ -814,6 +866,36 @@
+       </div>
+     </section>
+   
++    <section class="planning-kit-section" aria-label="Automiora SaaS Demo Planning Kit">
++      <div class="planning-kit-grid">
++        <div class="planning-kit-copy">
++          <p class="eyebrow">Editable planning kit · One-time download</p>
++          <h2>Automiora SaaS Demo Planning Kit</h2>
++          <p>Package a clear SaaS demo brief, shot plan, and revision budget before requesting editor quotes. Use the editable templates directly for your team or adapt the complete filled example for handoff.</p>
++          <ul class="planning-kit-list">
++            <li>Editable storyboard and 12-prompt matrix in a 9-tab workbook</li>
++            <li>24-check review checklist and cost budget worksheet</li>
++            <li>CSV and Markdown exports plus a filled fictional PulseDesk example</li>
++          </ul>
++        </div>
++        <aside class="planning-kit-offer" aria-label="Planning kit offer">
++          <p class="meta-label">One-time purchase · No subscription</p>
++          <p class="planning-kit-price">$9.90 USD <span>· USD 9.90 one-time</span></p>
++          <p>Works in Excel, Google Sheets, Apple Numbers, CSV, and Markdown.</p>
++          <a
++            class="cta-button"
++            href="/planning-kit/"
++            data-ga4-event="asset_cta_click"
++            data-ga4-label="Automiora SaaS Demo Planning Kit ($9.90 USD)"
++            data-ga4-cta-title="Automiora SaaS Demo Planning Kit"
++          >
++            View the Planning Kit ($9.90 USD)
++          </a>
++          <p class="planning-kit-note">Verified orders receive a private ZIP download link. 7-day full refund.</p>
++        </aside>
++      </div>
++    </section>
++  
+     <section>
+       <h2>Key facts</h2>
+       <div class="fact-grid">
+--- a/sitemap.xml
++++ b/sitemap.xml
+@@ -2,7 +2,7 @@
+ <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+   <url>
+     <loc>https://automiora.com/</loc>
+-    <lastmod>2026-07-15T14:24:48.503Z</lastmod>
++    <lastmod>2026-12-12T00:00:00.000Z</lastmod>
+   </url>
+   <url>
+     <loc>https://automiora.com/compare/</loc>
+@@ -18,11 +18,11 @@
+   </url>
+   <url>
+     <loc>https://automiora.com/best-tools/</loc>
+-    <lastmod>2026-07-15T14:24:48.503Z</lastmod>
++    <lastmod>2026-12-12T00:00:00.000Z</lastmod>
+   </url>
+   <url>
+     <loc>https://automiora.com/pricing/</loc>
+-    <lastmod>2026-07-15T14:24:48.503Z</lastmod>
++    <lastmod>2026-12-12T00:00:00.000Z</lastmod>
+   </url>
+   <url>
+     <loc>https://automiora.com/free-vs-paid/</loc>
+@@ -50,7 +50,10 @@
+   </url>
+   <url>
+     <loc>https://automiora.com/hire/ai-video-editor/</loc>
+-    <lastmod>2026-07-15T14:24:48.503Z</lastmod>
++    <lastmod>2026-12-12T00:00:00.000Z</lastmod>
+   </url>
+-  <url><loc>https://automiora.com/planning-kit/</loc></url>
++  <url>
++    <loc>https://automiora.com/planning-kit/</loc>
++    <lastmod>2026-12-12T00:00:00.000Z</lastmod>
++  </url>
+ </urlset>
