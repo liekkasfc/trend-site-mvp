@@ -5,7 +5,13 @@
 //   node scripts/verify-best-tools-ctr.mjs \
 //     --baseline ../automiora-internal-links/release-artifacts/planning-kit-internal-links-20261212/site.tar.gz \
 //     --patch release-patches/best-tools-ctr-20261219.patch \
-//     --candidate release-artifacts/best-tools-ctr-20261219/site.tar.gz
+//     --candidate release-artifacts/best-tools-ctr-20261219/site.tar.gz \
+//     [--expected-candidate-sha256 <sha256>]
+//
+// SCOPE LIMIT: this script checks structure, integrity and tracking contracts only.
+// It does NOT check whether a sentence on the page is factually correct.
+// Factual wording (tool claims, prices, verdicts, source-link descriptions) has
+// to be reviewed line by line by a human or an independent reviewer.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import crypto from 'node:crypto'
@@ -16,6 +22,13 @@ import vm from 'node:vm'
 
 const EXPECTED_BASELINE_ARCHIVE_SHA256 =
   '2ca2abc078bddebd2a4da7dcf0209892f42ddf651d09393e150b6ddbc28f7aad'
+// The candidate archive this PR delivers. Override with --expected-candidate-sha256.
+// NOTE: a tar.gz byte hash is not reproducible (it embeds timestamps and mtimes),
+// so this pin only ever applies to the archive we shipped, never to a re-packaged
+// copy. Verification of a re-packaged copy must use the unpacked per-file hashes
+// and the file list, as documented in the handoff document.
+const EXPECTED_CANDIDATE_ARCHIVE_SHA256 =
+  '04fe4acf91147f12b180ec0f8f25f791d147950b369173a57f7cd9d9d413e075'
 const EXPECTED_PLANNING_KIT_HTML_SHA256 =
   '8aa5e7467c59c5de67bd70241b260d7da1815d58c10a15942e7d344e37a6237a'
 const EXPECTED_FILE_COUNT = 76
@@ -82,7 +95,48 @@ const FORBIDDEN_STRINGS = [
   'seeded from a common first-party path fallback',
 ]
 
-const TOOL_NAMES = ['Luma', 'Kling', 'Runway', 'Pika']
+// The evaluation set shown on /best-tools/, in the order of the repo's canonical
+// ranking artifact:
+//   dist/generated/content-artifacts/ai-video-workflow-short-form-demo/tool-ranking.json
+//   (ranking_mode: wiki_canonical, updated_at 2026-07-20)
+// selected_tools  : Runway (Best), Pika (Trusted), Seedance (Trusted), Kling (Trusted)
+// rejected_tools  : Luma  -> shown as evaluated, not selected
+const TOOL_NAMES = ['Runway', 'Pika', 'Kling', 'Luma']
+const CANONICAL_TOOL_STATE = {
+  Runway: { badge: 'Best', verdict: 'Start here for the first live evaluation' },
+  Pika: { badge: 'Trusted', verdict: 'Keep this as the strongest fallback' },
+  Kling: { badge: 'Trusted', verdict: 'Use as a benchmark or niche fit' },
+  Luma: { badge: null, verdict: 'Evaluated this round, but not selected for our recommended set.' },
+}
+
+// Section headings and copy must not keep ranking semantics.
+const FORBIDDEN_RANKING_PHRASES = [
+  'for AI answer engines',
+  'is a generation suite, not an editing workflow',
+  'is a generation model, not a suite',
+  'is the broadest of the four',
+  'publishes its plan limits only',
+  'monthly clip allowance',
+  'shortlisted tools',
+  'Core verdicts',
+  'deserve buyer attention first',
+  'anchors this ranking',
+  'tool-ranking-section',
+  'tool-ranking-card',
+]
+
+// Source-reference entries must not assert what a linked page contains.
+const EXPECTED_SOURCE_ENTRY_SUFFIXES = [
+  'Luma official docs &#8212; first-party link on docs.lumalabs.ai.',
+  'Luma official changelog &#8212; first-party link on lumalabs.ai.',
+  'Luma official pricing &#8212; first-party link on lumalabs.ai.',
+  'Kling official changelog &#8212; first-party link on kling.ai.',
+  'Runway official changelog &#8212; first-party link on runwayml.com.',
+  'Pika official changelog &#8212; first-party link on pika.art.',
+  'Pika official docs &#8212; first-party link on pika.art.',
+]
+const SOURCE_NOTE =
+  "Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content."
 const EXPECTED_TITLE = 'Best AI Product Demo Video Tools for SaaS on a Budget (2026)'
 const EXPECTED_DESCRIPTION =
   'Compare the best AI product demo video tools for SaaS teams in 2026: what each one is best for, where it breaks, and what a demo really costs.'
@@ -262,10 +316,11 @@ function extractMeta(html, attr, name) {
 
 function extractToolCardClaims(html) {
   const cards = []
-  const cardRe = /<article class="mini-card tool-ranking-card">([\s\S]*?)<\/article>/g
+  const cardRe = /<article class="mini-card tool-(?:ranking|evaluation)-card">([\s\S]*?)<\/article>/g
   for (const match of html.matchAll(cardRe)) {
     const block = match[1]
     const name = (block.match(/<strong>([^<]+)<\/strong>/) || [])[1]
+    const badge = (block.match(/<span class="comparison-badge">([^<]*)<\/span>/) || [])[1] || null
     const pick = (label) => {
       const re = new RegExp(
         `<span class="meta-label">${label}</span>([^<]*)</p>`
@@ -275,12 +330,23 @@ function extractToolCardClaims(html) {
     }
     cards.push({
       name,
+      badge,
       bestFor: pick('Best for'),
       limitation: pick('Limitation'),
       cost: pick('Cost'),
+      whenNotToUse: pick('When not to use'),
     })
   }
   return cards
+}
+
+function extractVerdictCards(html) {
+  const verdicts = []
+  const re = /<article class="mini-card">\s*<strong>([^<]+)<\/strong>\s*<p>([^<]*)<\/p>\s*<\/article>/g
+  for (const match of html.matchAll(re)) {
+    verdicts.push({ name: match[1].trim(), verdict: match[2].trim() })
+  }
+  return verdicts
 }
 
 function validateBestToolsPage(baselineHtml, candidateHtml) {
@@ -374,12 +440,16 @@ function validateBestToolsPage(baselineHtml, candidateHtml) {
   assert.deepEqual(
     cards.map((card) => card.name),
     TOOL_NAMES,
-    'best-tools: unexpected tool ranking card order'
+    'best-tools: tool card order must follow the canonical evaluation set'
   )
   for (const card of cards) {
     assert.ok(card.bestFor, `best-tools: ${card.name} card is missing a Best for claim`)
     assert.ok(card.limitation, `best-tools: ${card.name} card is missing a Limitation claim`)
     assert.ok(card.cost, `best-tools: ${card.name} card is missing a Cost claim`)
+    assert.ok(
+      card.whenNotToUse,
+      `best-tools: ${card.name} card is missing a When not to use claim`
+    )
   }
   for (const field of ['limitation', 'cost']) {
     const values = cards.map((card) => card[field])
@@ -392,10 +462,16 @@ function validateBestToolsPage(baselineHtml, candidateHtml) {
   const baselineCards = extractToolCardClaims(baselineHtml)
   for (const card of cards) {
     const baselineCard = baselineCards.find((entry) => entry.name === card.name)
+    assert.ok(baselineCard, `best-tools: baseline has no card for ${card.name}`)
     assert.equal(
       card.bestFor,
       baselineCard.bestFor,
       `best-tools: ${card.name} "Best for" claim must not change`
+    )
+    assert.equal(
+      card.whenNotToUse,
+      baselineCard.whenNotToUse,
+      `best-tools: ${card.name} "When not to use" claim must not change`
     )
     assert.notEqual(
       card.limitation,
@@ -408,6 +484,51 @@ function validateBestToolsPage(baselineHtml, candidateHtml) {
       `best-tools: ${card.name} cost still matches the baseline boilerplate`
     )
   }
+
+  // --- badges and verdicts must mirror the canonical ranking artifact ------
+  for (const card of cards) {
+    const canonical = CANONICAL_TOOL_STATE[card.name]
+    assert.ok(canonical, `best-tools: ${card.name} is not part of the canonical evaluation set`)
+    assert.equal(
+      card.badge,
+      canonical.badge,
+      `best-tools: ${card.name} badge must be ${JSON.stringify(canonical.badge)}`
+    )
+  }
+  const verdicts = extractVerdictCards(candidateHtml)
+  assert.equal(verdicts.length, 4, 'best-tools: expected 4 verdict cards')
+  assert.deepEqual(
+    verdicts.map((entry) => entry.name),
+    TOOL_NAMES,
+    'best-tools: verdict card order must follow the canonical evaluation set'
+  )
+  for (const entry of verdicts) {
+    assert.equal(
+      entry.verdict,
+      CANONICAL_TOOL_STATE[entry.name].verdict,
+      `best-tools: ${entry.name} verdict must match the canonical artifact recommendation`
+    )
+  }
+
+  // --- no ranking semantics and no internal wording in the visible copy ---
+  for (const phrase of FORBIDDEN_RANKING_PHRASES) {
+    assert.ok(
+      !candidateHtml.includes(phrase),
+      `best-tools: forbidden phrase "${phrase}" is still present`
+    )
+  }
+
+  // --- source references must not assert linked page content --------------
+  for (const suffix of EXPECTED_SOURCE_ENTRY_SUFFIXES) {
+    assert.ok(
+      candidateHtml.includes(suffix),
+      `best-tools: source reference "${suffix}" is missing or was reworded`
+    )
+  }
+  assert.ok(
+    candidateHtml.includes(SOURCE_NOTE),
+    'best-tools: the source-reference honesty note is missing'
+  )
 
   // --- comparison table ---------------------------------------------------
   const tables = [...candidateHtml.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)]
@@ -632,6 +753,11 @@ function validateBestToolsPage(baselineHtml, candidateHtml) {
   const parsed = JSON.parse(jsonLd[1])
   assert.equal(parsed['@type'], 'ItemList', 'best-tools: JSON-LD must stay an ItemList')
   assert.equal(parsed.itemListElement.length, 4, 'best-tools: JSON-LD must list four tools')
+  assert.deepEqual(
+    parsed.itemListElement.map((entry) => entry.name),
+    TOOL_NAMES,
+    'best-tools: JSON-LD order must follow the canonical evaluation set'
+  )
   for (const entry of parsed.itemListElement) {
     assert.ok(
       !entry.description.includes('Evidence gap'),
@@ -647,12 +773,16 @@ function validateBestToolsPage(baselineHtml, candidateHtml) {
       entry.description.includes(card.limitation),
       `best-tools: JSON-LD description for ${entry.name} must carry the card Limitation claim`
     )
+    assert.ok(
+      entry.description.includes(CANONICAL_TOOL_STATE[entry.name].verdict),
+      `best-tools: JSON-LD description for ${entry.name} must carry the canonical verdict`
+    )
   }
 }
 
 function validateGeneratedBestToolsMirror(candidateHtml) {
   assert.ok(
-    !candidateHtml.includes('<meta name="robots" content="noindex, nofollow" />') === false,
+    candidateHtml.includes('<meta name="robots" content="noindex, nofollow" />'),
     'generated-sites mirror: the noindex directive must not change'
   )
   assert.ok(
@@ -675,12 +805,69 @@ function validateGeneratedBestToolsMirror(candidateHtml) {
   )
   const cards = extractToolCardClaims(candidateHtml)
   assert.equal(cards.length, 4, 'generated-sites mirror: expected 4 tool ranking cards')
+  assert.deepEqual(
+    cards.map((card) => card.name),
+    TOOL_NAMES,
+    'generated-sites mirror: tool card order must follow the canonical evaluation set'
+  )
+  for (const card of cards) {
+    assert.equal(
+      card.badge,
+      CANONICAL_TOOL_STATE[card.name].badge,
+      `generated-sites mirror: ${card.name} badge must match the canonical artifact`
+    )
+  }
+  const verdicts = extractVerdictCards(candidateHtml)
+  assert.deepEqual(
+    verdicts.map((entry) => entry.name),
+    TOOL_NAMES,
+    'generated-sites mirror: verdict card order must follow the canonical evaluation set'
+  )
+  for (const entry of verdicts) {
+    assert.equal(
+      entry.verdict,
+      CANONICAL_TOOL_STATE[entry.name].verdict,
+      `generated-sites mirror: ${entry.name} verdict must match the canonical artifact recommendation`
+    )
+  }
   for (const field of ['limitation', 'cost']) {
     const values = cards.map((card) => card[field])
     assert.equal(
       new Set(values).size,
       values.length,
       `generated-sites mirror: the ${field} claims must differ per tool`
+    )
+  }
+  for (const phrase of FORBIDDEN_RANKING_PHRASES) {
+    assert.ok(
+      !candidateHtml.includes(phrase),
+      `generated-sites mirror: forbidden phrase "${phrase}" is still present`
+    )
+  }
+  for (const suffix of EXPECTED_SOURCE_ENTRY_SUFFIXES) {
+    assert.ok(
+      candidateHtml.includes(suffix),
+      `generated-sites mirror: source reference "${suffix}" is missing or was reworded`
+    )
+  }
+  assert.ok(
+    candidateHtml.includes(SOURCE_NOTE),
+    'generated-sites mirror: the source-reference honesty note is missing'
+  )
+  const mirrorJsonLd = candidateHtml.match(
+    /<script type="application\/ld\+json">([\s\S]*?)<\/script>/
+  )
+  assert.ok(mirrorJsonLd, 'generated-sites mirror: JSON-LD block missing')
+  const mirrorParsed = JSON.parse(mirrorJsonLd[1])
+  assert.deepEqual(
+    mirrorParsed.itemListElement.map((entry) => entry.name),
+    TOOL_NAMES,
+    'generated-sites mirror: JSON-LD order must follow the canonical evaluation set'
+  )
+  for (const entry of mirrorParsed.itemListElement) {
+    assert.ok(
+      entry.description.includes(CANONICAL_TOOL_STATE[entry.name].verdict),
+      `generated-sites mirror: JSON-LD description for ${entry.name} must carry the canonical verdict`
     )
   }
 }
@@ -740,10 +927,19 @@ function main() {
       '../automiora-internal-links/release-artifacts/planning-kit-internal-links-20261212/site.tar.gz'
   )
   const patchPath = path.resolve(args.patch || 'release-patches/best-tools-ctr-20261219.patch')
-  const candidateArchive = args.candidate ? path.resolve(args.candidate) : null
+
+  assert.ok(
+    args.candidate,
+    '--candidate <path> is required: the candidate archive must be verified, never skipped'
+  )
+  const candidateArchive = path.resolve(args.candidate)
+  const expectedCandidateSha256 = (
+    args['expected-candidate-sha256'] || EXPECTED_CANDIDATE_ARCHIVE_SHA256
+  ).toLowerCase()
 
   assert.ok(fs.existsSync(baselineArchive), `Baseline archive not found: ${baselineArchive}`)
   assert.ok(fs.existsSync(patchPath), `Patch file not found: ${patchPath}`)
+  assert.ok(fs.existsSync(candidateArchive), `Candidate archive not found: ${candidateArchive}`)
 
   const baselineHash = sha256File(baselineArchive)
   assert.equal(
@@ -835,38 +1031,46 @@ function main() {
     // 6. sitemap
     validateSitemap(fs.readFileSync(path.join(patchedSite, 'sitemap.xml'), 'utf8'))
 
-    // 7. candidate archive parity
-    let candidateArchiveHash = null
-    if (candidateArchive) {
-      assert.ok(fs.existsSync(candidateArchive), `Candidate archive not found: ${candidateArchive}`)
-      candidateArchiveHash = sha256File(candidateArchive)
-      const candDir = path.join(tmpDir, 'candidate')
-      fs.mkdirSync(candDir)
-      execFileSync('tar', ['-xzf', candidateArchive, '-C', candDir])
-      const candSite = path.join(candDir, 'site')
-      const candFiles = listFilesRecursive(candSite)
-      assert.deepEqual(candFiles, patchedFiles, 'Candidate archive file list differs from the freshly patched site')
-      assert.equal(candFiles.length, EXPECTED_FILE_COUNT, 'Candidate archive must contain 76 regular files')
-      for (const rel of patchedFiles) {
-        assert.equal(
-          sha256File(path.join(candSite, rel)),
-          sha256File(path.join(patchedSite, rel)),
-          `Candidate archive file mismatch for site/${rel}`
-        )
-      }
+    // 7. candidate archive parity + pinned archive hash
+    const candidateArchiveHash = sha256File(candidateArchive)
+    assert.equal(
+      candidateArchiveHash,
+      expectedCandidateSha256,
+      `Candidate archive SHA-256 mismatch: ${candidateArchiveHash} (expected ${expectedCandidateSha256})`
+    )
+    const candDir = path.join(tmpDir, 'candidate')
+    fs.mkdirSync(candDir)
+    execFileSync('tar', ['-xzf', candidateArchive, '-C', candDir])
+    const candSite = path.join(candDir, 'site')
+    const candFiles = listFilesRecursive(candSite)
+    assert.deepEqual(candFiles, patchedFiles, 'Candidate archive file list differs from the freshly patched site')
+    assert.equal(candFiles.length, EXPECTED_FILE_COUNT, 'Candidate archive must contain 76 regular files')
+    for (const rel of patchedFiles) {
+      assert.equal(
+        sha256File(path.join(candSite, rel)),
+        sha256File(path.join(patchedSite, rel)),
+        `Candidate archive file mismatch for site/${rel}`
+      )
     }
 
     console.log(
       JSON.stringify(
         {
           status: 'PASS',
+          scopeNotice:
+            'This script verifies structure, integrity, tracking contracts and the canonical ranking alignment only. It does NOT verify whether a sentence is factually correct; the factual wording of the page still needs a line-by-line human or independent review.',
           baselineArchiveSha256: baselineHash,
           candidateArchiveSha256: candidateArchiveHash,
+          expectedCandidateArchiveSha256: expectedCandidateSha256,
+          candidateArchiveHashNote:
+            'A tar.gz byte hash is not reproducible. This pin applies to the archive delivered by this PR only; verify any re-packaged copy with the unpacked per-file SHA-256 list and the 76-file list, never with the archive byte hash.',
           totalFiles: EXPECTED_FILE_COUNT,
           changedCount: changed.length,
           unchangedCount: unchanged.length,
           planningKitHtmlSha256: planningKitHash,
           forbiddenStringsChecked: FORBIDDEN_STRINGS,
+          forbiddenRankingPhrasesChecked: FORBIDDEN_RANKING_PHRASES,
+          canonicalEvaluationSet: TOOL_NAMES,
           sitemapUrlsVerified: 14,
           ga4MeasurementId: GA4_MEASUREMENT_ID,
           changedFiles: changed,

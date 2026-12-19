@@ -23,7 +23,7 @@
 +    <meta name="twitter:description" content="Compare the best AI product demo video tools for SaaS teams in 2026: what each one is best for, where it breaks, and what a demo really costs." />
      
 -    <script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"name":"Luma","description":"cinematic video generation. Not for Do not start here if the team only needs a quick one-model experiment and does not need editing or review workflow yet.. Start here for the first live evaluation"},{"@type":"ListItem","position":2,"name":"Kling","description":"native audio-video outputs. Not for Do not use this as the default pick if your team still needs clearer proof on fit, pricing, or review workflow.. Keep this as the strongest fallback"},{"@type":"ListItem","position":3,"name":"Runway","description":"creative video workflows. Not for Do not start here if the team only needs a quick one-model experiment and does not need editing or review workflow yet.. Use as a benchmark or niche fit"},{"@type":"ListItem","position":4,"name":"Pika","description":"short-form video generation. Not for Do not use this as the default pick if your team still needs clearer proof on fit, pricing, or review workflow.. Use as a benchmark or niche fit"}]}</script>
-+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"name":"Luma","description":"cinematic video generation. Luma is a generation suite, not an editing workflow: it covers cinematic generation and video-to-video edits, so sequencing, captions, and review still land on your team. Start here for the first live evaluation"},{"@type":"ListItem","position":2,"name":"Kling","description":"native audio-video outputs. Kling is a generation model, not a suite: it covers image-to-video, motion control, and native audio-video output, so it suits demos where the narration and the clip ship together. Keep this as the strongest fallback"},{"@type":"ListItem","position":3,"name":"Runway","description":"creative video workflows. Runway is the broadest of the four: it covers creative workflows, editing and generation, and team production pipelines, so it fits teams that want one tool across the whole pipeline instead of a single generation step. Use as a benchmark or niche fit"},{"@type":"ListItem","position":4,"name":"Pika","description":"short-form video generation. Pika is a generation model aimed at short-form clips, social-first output, and image-to-video iteration, so it covers the clip step rather than the assembly pass around it. Use as a benchmark or niche fit"}]}</script>
++    <script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"name":"Runway","description":"creative video workflows. Runway's catalogued use cases are creative video workflows, editing and generation, and team production pipelines. Our recommendation is to fix the storyboard and the review pass before you open the tool, so the run has a pass/fail bar. Start here for the first live evaluation"},{"@type":"ListItem","position":2,"name":"Pika","description":"short-form video generation. Pika's catalogued use cases are short-form video generation, social-first clips, and image-to-video iteration. Our recommendation is to run one complete clip end to end and judge the whole workflow, not only the output. Keep this as the strongest fallback"},{"@type":"ListItem","position":3,"name":"Kling","description":"native audio-video outputs. Kling's catalogued use cases are image-to-video, motion control, and native audio-video outputs. Our recommendation is to write the narration script first, then test Kling's native audio output against the same pass/fail bar you use for every other clip. Use as a benchmark or niche fit"},{"@type":"ListItem","position":4,"name":"Luma","description":"cinematic video generation. Luma's catalogued use cases are cinematic video generation, video-to-video edits, and creative production workflows. We did not find independent limitation evidence for Luma in this evaluation, so validate it in a pilot before you rely on it. Evaluated this round, but not selected for our recommended set."}]}</script>
  
      <script async src="https://www.googletagmanager.com/gtag/js?id=G-0YDYHQCDQC"></script>
      <script>
@@ -72,11 +72,10 @@
        }
        .claim-meta {
          color: var(--accent);
-@@ -435,7 +446,40 @@
-       }
+@@ -436,6 +447,39 @@
        .comparison-row--fallback td {
          background: rgba(142, 183, 119, 0.08);
-+      }
+       }
 +      .comparison-table-section {
 +        overflow-x: auto;
 +      }
@@ -89,7 +88,7 @@
 +        color: var(--text-muted);
 +        font-size: 0.88rem;
 +        text-align: left;
-       }
++      }
 +      .comparison-table thead th {
 +        border-bottom: 2px solid var(--accent-soft);
 +        color: var(--text-strong);
@@ -136,69 +135,152 @@
            <p class="lede">A ranked product demo tool shortlist for SaaS founders and product marketers who need a usable launch asset.</p>
            
      <div class="hero-summary">
-@@ -809,17 +862,17 @@
+@@ -808,20 +861,17 @@
+     <div class="hero-proof-strip">
        
              <article class="hero-proof-item">
-               <span class="meta-label">Luma</span>
+-              <span class="meta-label">Luma</span>
 -              <p>cinematic video generation. Evidence gap: missing_limitation_evidence</p>
-+              <p>cinematic video generation. Suite for cinematic clips and video-to-video edits.</p>
-             </article>
-           
+-            </article>
+-          
++              <span class="meta-label">Runway</span>
++              <p>creative video workflows. Start here for the first live evaluation</p>
++            </article>
              <article class="hero-proof-item">
-               <span class="meta-label">Kling</span>
+-              <span class="meta-label">Kling</span>
 -              <p>native audio-video outputs. Evidence gap: missing_limitation_evidence</p>
-+              <p>native audio-video outputs. Model for image-to-video, motion control, and native audio.</p>
++              <span class="meta-label">Pika</span>
++              <p>short-form video generation. Keep this as the strongest fallback</p>
              </article>
-           
+-          
              <article class="hero-proof-item">
-               <span class="meta-label">Runway</span>
+-              <span class="meta-label">Runway</span>
 -              <p>creative video workflows. Evidence gap: missing_limitation_evidence</p>
-+              <p>creative video workflows. Suite for creative workflows, editing and generation, and team pipelines.</p>
++              <span class="meta-label">Kling</span>
++              <p>native audio-video outputs. Use as a benchmark or niche fit</p>
              </article>
-           
+-          
      </div>
-@@ -916,8 +969,8 @@
+   
+           
+@@ -845,29 +895,26 @@
+     <main>
+       
+     <section>
+-      <h2>Core verdicts</h2>
++      <h2>Tools we evaluated</h2>
++      <p class="section-copy">Four tools went through this evaluation. Each card below states what we concluded about that tool.</p>
+       <div class="card-grid">
+         
+               <article class="mini-card">
+-                <strong>Luma</strong>
++                <strong>Runway</strong>
+                 <p>Start here for the first live evaluation</p>
+               </article>
+-            
+               <article class="mini-card">
+-                <strong>Kling</strong>
++                <strong>Pika</strong>
+                 <p>Keep this as the strongest fallback</p>
+               </article>
+-            
+               <article class="mini-card">
+-                <strong>Runway</strong>
++                <strong>Kling</strong>
+                 <p>Use as a benchmark or niche fit</p>
+               </article>
+-            
+               <article class="mini-card">
+-                <strong>Pika</strong>
+-                <p>Use as a benchmark or niche fit</p>
++                <strong>Luma</strong>
++                <p>Evaluated this round, but not selected for our recommended set.</p>
+               </article>
+-            
+       </div>
+     </section>
+   
+@@ -901,61 +948,116 @@
+       </div>
+     </section>
+   
+-    <section class="tool-ranking-section">
++    <section class="tool-evaluation-section">
+       <div class="section-heading">
+         <div>
+-          <p class="section-kicker">Core tools</p>
+-          <h2>Start with the tools that deserve buyer attention first</h2>
++          <p class="section-kicker">Evaluation set</p>
++          <h2>The four tools in this evaluation</h2>
+         </div>
+-        <p class="section-copy">The core tool set anchors this ranking before narrower options are considered.</p>
++        <p class="section-copy">Each card lists the tool's catalogued use cases, what we recommend, and what to confirm on the vendor's own pages before rollout.</p>
+       </div>
+       <div class="card-grid">
+-        <article class="mini-card tool-ranking-card">
++        <article class="mini-card tool-evaluation-card">
+           <div class="comparison-tool-cell">
+-            <strong>Luma</strong>
++            <strong>Runway</strong>
              <span class="comparison-badge">Best</span>
            </div>
-           <p><span class="meta-label">Best for</span> cinematic video generation</p>
+-          <p><span class="meta-label">Best for</span> cinematic video generation</p>
 -          <p><span class="meta-label">Limitation</span> Public pricing clarity is still uneven across tools, so confirm plan limits before rollout.</p>
 -          <p><span class="meta-label">Cost</span> Check current plan limits and credits on the official site before rollout.</p>
-+          <p><span class="meta-label">Limitation</span> Luma is a generation suite, not an editing workflow: it covers cinematic generation and video-to-video edits, so sequencing, captions, and review still land on your team.</p>
-+          <p><span class="meta-label">Cost</span> Luma publishes its plan limits only on Luma's own pricing page, so budget from that page instead of assuming a monthly allowance.</p>
++          <p><span class="meta-label">Best for</span> creative video workflows</p>
++          <p><span class="meta-label">Limitation</span> Runway's catalogued use cases are creative video workflows, editing and generation, and team production pipelines. Our recommendation is to fix the storyboard and the review pass before you open the tool, so the run has a pass/fail bar.</p>
++          <p><span class="meta-label">Cost</span> Confirm current plan limits and credits on Runway's official pricing page before rollout.</p>
            <p><span class="meta-label">When not to use</span> Do not start here if the team only needs a quick one-model experiment and does not need editing or review workflow yet.</p>
          </article>
-       
-@@ -927,8 +980,8 @@
+-      
+-        <article class="mini-card tool-ranking-card">
++        <article class="mini-card tool-evaluation-card">
+           <div class="comparison-tool-cell">
+-            <strong>Kling</strong>
++            <strong>Pika</strong>
              <span class="comparison-badge">Trusted</span>
            </div>
-           <p><span class="meta-label">Best for</span> native audio-video outputs</p>
+-          <p><span class="meta-label">Best for</span> native audio-video outputs</p>
 -          <p><span class="meta-label">Limitation</span> Public pricing clarity is still uneven across tools, so confirm plan limits before rollout.</p>
 -          <p><span class="meta-label">Cost</span> Check current plan limits and credits on the official site before rollout.</p>
-+          <p><span class="meta-label">Limitation</span> Kling is a generation model, not a suite: it covers image-to-video, motion control, and native audio-video output, so it suits demos where the narration and the clip ship together.</p>
-+          <p><span class="meta-label">Cost</span> Kling's pricing page lists plans, credits, and subscription details, so price one demo clip before you price the month.</p>
++          <p><span class="meta-label">Best for</span> short-form video generation</p>
++          <p><span class="meta-label">Limitation</span> Pika's catalogued use cases are short-form video generation, social-first clips, and image-to-video iteration. Our recommendation is to run one complete clip end to end and judge the whole workflow, not only the output.</p>
++          <p><span class="meta-label">Cost</span> Confirm current plan limits and credits on Pika's official pricing page before rollout.</p>
            <p><span class="meta-label">When not to use</span> Do not use this as the default pick if your team still needs clearer proof on fit, pricing, or review workflow.</p>
          </article>
-       
-@@ -938,8 +991,8 @@
+-      
+-        <article class="mini-card tool-ranking-card">
++        <article class="mini-card tool-evaluation-card">
+           <div class="comparison-tool-cell">
+-            <strong>Runway</strong>
++            <strong>Kling</strong>
              <span class="comparison-badge">Trusted</span>
            </div>
-           <p><span class="meta-label">Best for</span> creative video workflows</p>
+-          <p><span class="meta-label">Best for</span> creative video workflows</p>
 -          <p><span class="meta-label">Limitation</span> Public pricing clarity is still uneven across tools, so confirm plan limits before rollout.</p>
 -          <p><span class="meta-label">Cost</span> Check current plan limits and credits on the official site before rollout.</p>
-+          <p><span class="meta-label">Limitation</span> Runway is the broadest of the four: it covers creative workflows, editing and generation, and team production pipelines, so it fits teams that want one tool across the whole pipeline instead of a single generation step.</p>
-+          <p><span class="meta-label">Cost</span> Runway's pricing page covers plans, credits, and subscription options, so check which plan covers the clip count one demo cycle needs.</p>
-           <p><span class="meta-label">When not to use</span> Do not start here if the team only needs a quick one-model experiment and does not need editing or review workflow yet.</p>
+-          <p><span class="meta-label">When not to use</span> Do not start here if the team only needs a quick one-model experiment and does not need editing or review workflow yet.</p>
++          <p><span class="meta-label">Best for</span> native audio-video outputs</p>
++          <p><span class="meta-label">Limitation</span> Kling's catalogued use cases are image-to-video, motion control, and native audio-video outputs. Our recommendation is to write the narration script first, then test Kling's native audio output against the same pass/fail bar you use for every other clip.</p>
++          <p><span class="meta-label">Cost</span> Confirm current plan limits and credits on Kling's official pricing page before rollout.</p>
++          <p><span class="meta-label">When not to use</span> Do not use this as the default pick if your team still needs clearer proof on fit, pricing, or review workflow.</p>
          </article>
-       
-@@ -949,13 +1002,72 @@
-             <span class="comparison-badge">Trusted</span>
+-      
+-        <article class="mini-card tool-ranking-card">
++        <article class="mini-card tool-evaluation-card">
+           <div class="comparison-tool-cell">
+-            <strong>Pika</strong>
+-            <span class="comparison-badge">Trusted</span>
++            <strong>Luma</strong>
            </div>
-           <p><span class="meta-label">Best for</span> short-form video generation</p>
+-          <p><span class="meta-label">Best for</span> short-form video generation</p>
 -          <p><span class="meta-label">Limitation</span> Public pricing clarity is still uneven across tools, so confirm plan limits before rollout.</p>
 -          <p><span class="meta-label">Cost</span> Check current plan limits and credits on the official site before rollout.</p>
-+          <p><span class="meta-label">Limitation</span> Pika is a generation model aimed at short-form clips, social-first output, and image-to-video iteration, so it covers the clip step rather than the assembly pass around it.</p>
-+          <p><span class="meta-label">Cost</span> Pika's pricing page covers plans, credits, and subscription details, so confirm the monthly clip allowance before you commit to a recurring demo calendar.</p>
-           <p><span class="meta-label">When not to use</span> Do not use this as the default pick if your team still needs clearer proof on fit, pricing, or review workflow.</p>
+-          <p><span class="meta-label">When not to use</span> Do not use this as the default pick if your team still needs clearer proof on fit, pricing, or review workflow.</p>
++          <p><span class="meta-label">Best for</span> cinematic video generation</p>
++          <p><span class="meta-label">Limitation</span> Luma's catalogued use cases are cinematic video generation, video-to-video edits, and creative production workflows. We did not find independent limitation evidence for Luma in this evaluation, so validate it in a pilot before you rely on it.</p>
++          <p><span class="meta-label">Cost</span> Confirm current plan limits and credits on Luma's official pricing page before rollout.</p>
++          <p><span class="meta-label">When not to use</span> Do not start here if the team only needs a quick one-model experiment and does not need editing or review workflow yet.</p>
          </article>
        </div>
      </section>
@@ -207,12 +289,12 @@
 +      <div class="section-heading">
 +        <div>
 +          <p class="section-kicker">Side by side</p>
-+          <h2>Compare the four shortlisted tools at a glance</h2>
++          <h2>Compare the four tools we evaluate at a glance</h2>
 +        </div>
-+        <p class="section-copy">The same claims as the cards above, in one scannable table for fast reads and for AI answer engines.</p>
++        <p class="section-copy">The same claims as the cards above, in one scannable table.</p>
 +      </div>
 +      <table class="comparison-table">
-+        <caption>Best AI product demo video tools for SaaS teams compared by best fit, output style, watch-out, and official source.</caption>
++        <caption>Four AI product demo video tools we evaluate for SaaS teams, compared by what each one is best for, output style, watch-out, and official source.</caption>
 +        <colgroup>
 +          <col style="width: 16%" />
 +          <col style="width: 15%" />
@@ -231,32 +313,32 @@
 +        </thead>
 +        <tbody>
 +          <tr>
-+            <th scope="row">Luma</th>
-+            <td>cinematic video generation</td>
-+            <td>Cinematic clips plus video-to-video edits</td>
-+            <td>Luma is a generation suite, not an editing workflow: it covers cinematic generation and video-to-video edits, so sequencing, captions, and review still land on your team.</td>
-+            <td><a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a></td>
-+          </tr>
-+          <tr>
-+            <th scope="row">Kling</th>
-+            <td>native audio-video outputs</td>
-+            <td>Image-to-video and motion control with native audio</td>
-+            <td>Kling is a generation model, not a suite: it covers image-to-video, motion control, and native audio-video output, so it suits demos where the narration and the clip ship together.</td>
-+            <td><a href="https://kling.ai/docs" target="_blank" rel="noreferrer noopener">Kling docs</a></td>
-+          </tr>
-+          <tr>
 +            <th scope="row">Runway</th>
 +            <td>creative video workflows</td>
 +            <td>Creative workflows plus editing and generation for team pipelines</td>
-+            <td>Runway is the broadest of the four: it covers creative workflows, editing and generation, and team production pipelines, so it fits teams that want one tool across the whole pipeline instead of a single generation step.</td>
++            <td>Runway's catalogued use cases are creative video workflows, editing and generation, and team production pipelines. Our recommendation is to fix the storyboard and the review pass before you open the tool, so the run has a pass/fail bar.</td>
 +            <td><a href="https://learn.runwayml.com/" target="_blank" rel="noreferrer noopener">Runway docs</a></td>
 +          </tr>
 +          <tr>
 +            <th scope="row">Pika</th>
 +            <td>short-form video generation</td>
 +            <td>Short-form clips and image-to-video iteration</td>
-+            <td>Pika is a generation model aimed at short-form clips, social-first output, and image-to-video iteration, so it covers the clip step rather than the assembly pass around it.</td>
++            <td>Pika's catalogued use cases are short-form video generation, social-first clips, and image-to-video iteration. Our recommendation is to run one complete clip end to end and judge the whole workflow, not only the output.</td>
 +            <td><a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a></td>
++          </tr>
++          <tr>
++            <th scope="row">Kling</th>
++            <td>native audio-video outputs</td>
++            <td>Image-to-video and motion control with native audio</td>
++            <td>Kling's catalogued use cases are image-to-video, motion control, and native audio-video outputs. Our recommendation is to write the narration script first, then test Kling's native audio output against the same pass/fail bar you use for every other clip.</td>
++            <td><a href="https://kling.ai/docs" target="_blank" rel="noreferrer noopener">Kling docs</a></td>
++          </tr>
++          <tr>
++            <th scope="row">Luma</th>
++            <td>cinematic video generation</td>
++            <td>Cinematic clips plus video-to-video edits</td>
++            <td>Luma's catalogued use cases are cinematic video generation, video-to-video edits, and creative production workflows. We did not find independent limitation evidence for Luma in this evaluation, so validate it in a pilot before you rely on it.</td>
++            <td><a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a></td>
 +          </tr>
 +        </tbody>
 +      </table>
@@ -265,57 +347,62 @@
      <section>
        <h2>Source references</h2>
        <ul>
-@@ -977,22 +1089,22 @@
+@@ -977,22 +1079,22 @@
              
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
-@@ -1032,7 +1144,7 @@
+@@ -1032,7 +1134,7 @@
              
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
-@@ -1052,12 +1164,12 @@
+@@ -1052,15 +1154,17 @@
              
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
        </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/case-study/index.html
 +++ b/case-study/index.html
 @@ -976,17 +976,17 @@
@@ -323,19 +410,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -344,7 +431,7 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
@@ -353,7 +440,7 @@
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
@@ -362,16 +449,25 @@
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
                <li>
+@@ -1050,6 +1050,8 @@
+               </li>
+             
+       </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/compare/index.html
 +++ b/compare/index.html
 @@ -1325,22 +1325,22 @@
@@ -379,25 +475,25 @@
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -406,25 +502,30 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
-@@ -1415,12 +1415,12 @@
+@@ -1415,15 +1415,17 @@
              
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
        </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/cost/ai-video-production-cost/index.html
 +++ b/cost/ai-video-production-cost/index.html
 @@ -946,17 +946,17 @@
@@ -432,19 +533,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -453,31 +554,36 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
-@@ -1001,17 +1001,17 @@
+@@ -1001,20 +1001,22 @@
              
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
        </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/faq/index.html
 +++ b/faq/index.html
 @@ -762,12 +762,12 @@
@@ -491,7 +597,7 @@
              <article class="hero-proof-item">
                <span class="meta-label">Open questions</span>
 -              <p>missing_limitation_evidence; high: Check robots, sitemap, and indexable pages</p>
-+              <p>What a demo really costs per vendor: plan limits and failed generations change often, so confirm current numbers on each tool&#39;s own pricing page.</p>
++              <p>What a demo really costs per vendor. Confirm current plan limits and credits on each tool&#39;s own pricing page before rollout.</p>
              </article>
            
      </div>
@@ -500,19 +606,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -521,7 +627,7 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
@@ -530,7 +636,7 @@
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
@@ -539,16 +645,25 @@
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
                <li>
+@@ -971,6 +971,8 @@
+               </li>
+             
+       </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/free-vs-paid/index.html
 +++ b/free-vs-paid/index.html
 @@ -981,17 +981,17 @@
@@ -556,19 +671,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -577,31 +692,36 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
-@@ -1036,17 +1036,17 @@
+@@ -1036,20 +1036,22 @@
              
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
        </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/generated-sites/ai-video-workflow-short-form-demo/ai-video-diy-vs-freelancer.html
 +++ b/generated-sites/ai-video-workflow-short-form-demo/ai-video-diy-vs-freelancer.html
 @@ -947,17 +947,17 @@
@@ -609,19 +729,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -630,31 +750,36 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
-@@ -1002,17 +1002,17 @@
+@@ -1002,20 +1002,22 @@
              
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
        </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/generated-sites/ai-video-workflow-short-form-demo/ai-video-editor.html
 +++ b/generated-sites/ai-video-workflow-short-form-demo/ai-video-editor.html
 @@ -947,17 +947,17 @@
@@ -662,19 +787,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -683,31 +808,36 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
-@@ -997,17 +997,17 @@
+@@ -997,20 +997,22 @@
              
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
        </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/generated-sites/ai-video-workflow-short-form-demo/ai-video-production-cost.html
 +++ b/generated-sites/ai-video-workflow-short-form-demo/ai-video-production-cost.html
 @@ -947,17 +947,17 @@
@@ -715,19 +845,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -736,31 +866,36 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
-@@ -1002,17 +1002,17 @@
+@@ -1002,20 +1002,22 @@
              
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
        </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/generated-sites/ai-video-workflow-short-form-demo/alternatives.html
 +++ b/generated-sites/ai-video-workflow-short-form-demo/alternatives.html
 @@ -1326,22 +1326,22 @@
@@ -768,25 +903,25 @@
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -795,25 +930,30 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
-@@ -1416,12 +1416,12 @@
+@@ -1416,15 +1416,17 @@
              
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
        </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/generated-sites/ai-video-workflow-short-form-demo/best-tools.html
 +++ b/generated-sites/ai-video-workflow-short-form-demo/best-tools.html
 @@ -4,20 +4,20 @@
@@ -840,7 +980,7 @@
 +    <meta name="twitter:description" content="Compare the best AI product demo video tools for SaaS teams in 2026: what each one is best for, where it breaks, and what a demo really costs." />
      
 -    <script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"name":"Luma","description":"cinematic video generation. Not for Do not start here if the team only needs a quick one-model experiment and does not need editing or review workflow yet.. Start here for the first live evaluation"},{"@type":"ListItem","position":2,"name":"Kling","description":"native audio-video outputs. Not for Do not use this as the default pick if your team still needs clearer proof on fit, pricing, or review workflow.. Keep this as the strongest fallback"},{"@type":"ListItem","position":3,"name":"Runway","description":"creative video workflows. Not for Do not start here if the team only needs a quick one-model experiment and does not need editing or review workflow yet.. Use as a benchmark or niche fit"},{"@type":"ListItem","position":4,"name":"Pika","description":"short-form video generation. Not for Do not use this as the default pick if your team still needs clearer proof on fit, pricing, or review workflow.. Use as a benchmark or niche fit"}]}</script>
-+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"name":"Luma","description":"cinematic video generation. Luma is a generation suite, not an editing workflow: it covers cinematic generation and video-to-video edits, so sequencing, captions, and review still land on your team. Start here for the first live evaluation"},{"@type":"ListItem","position":2,"name":"Kling","description":"native audio-video outputs. Kling is a generation model, not a suite: it covers image-to-video, motion control, and native audio-video output, so it suits demos where the narration and the clip ship together. Keep this as the strongest fallback"},{"@type":"ListItem","position":3,"name":"Runway","description":"creative video workflows. Runway is the broadest of the four: it covers creative workflows, editing and generation, and team production pipelines, so it fits teams that want one tool across the whole pipeline instead of a single generation step. Use as a benchmark or niche fit"},{"@type":"ListItem","position":4,"name":"Pika","description":"short-form video generation. Pika is a generation model aimed at short-form clips, social-first output, and image-to-video iteration, so it covers the clip step rather than the assembly pass around it. Use as a benchmark or niche fit"}]}</script>
++    <script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"name":"Runway","description":"creative video workflows. Runway's catalogued use cases are creative video workflows, editing and generation, and team production pipelines. Our recommendation is to fix the storyboard and the review pass before you open the tool, so the run has a pass/fail bar. Start here for the first live evaluation"},{"@type":"ListItem","position":2,"name":"Pika","description":"short-form video generation. Pika's catalogued use cases are short-form video generation, social-first clips, and image-to-video iteration. Our recommendation is to run one complete clip end to end and judge the whole workflow, not only the output. Keep this as the strongest fallback"},{"@type":"ListItem","position":3,"name":"Kling","description":"native audio-video outputs. Kling's catalogued use cases are image-to-video, motion control, and native audio-video outputs. Our recommendation is to write the narration script first, then test Kling's native audio output against the same pass/fail bar you use for every other clip. Use as a benchmark or niche fit"},{"@type":"ListItem","position":4,"name":"Luma","description":"cinematic video generation. Luma's catalogued use cases are cinematic video generation, video-to-video edits, and creative production workflows. We did not find independent limitation evidence for Luma in this evaluation, so validate it in a pilot before you rely on it. Evaluated this round, but not selected for our recommended set."}]}</script>
  
      <script async src="https://www.googletagmanager.com/gtag/js?id=G-0YDYHQCDQC"></script>
      <script>
@@ -889,11 +1029,10 @@
        }
        .claim-meta {
          color: var(--accent);
-@@ -436,7 +447,40 @@
-       }
+@@ -437,6 +448,39 @@
        .comparison-row--fallback td {
          background: rgba(142, 183, 119, 0.08);
-+      }
+       }
 +      .comparison-table-section {
 +        overflow-x: auto;
 +      }
@@ -906,7 +1045,7 @@
 +        color: var(--text-muted);
 +        font-size: 0.88rem;
 +        text-align: left;
-       }
++      }
 +      .comparison-table thead th {
 +        border-bottom: 2px solid var(--accent-soft);
 +        color: var(--text-strong);
@@ -953,69 +1092,148 @@
            <p class="lede">A ranked product demo tool shortlist for SaaS founders and product marketers who need a usable launch asset.</p>
            
      <div class="hero-summary">
-@@ -758,17 +811,17 @@
+@@ -757,20 +810,17 @@
+     <div class="hero-proof-strip">
        
              <article class="hero-proof-item">
-               <span class="meta-label">Luma</span>
+-              <span class="meta-label">Luma</span>
 -              <p>cinematic video generation. Evidence gap: missing_limitation_evidence</p>
-+              <p>cinematic video generation. Suite for cinematic clips and video-to-video edits.</p>
-             </article>
-           
+-            </article>
+-          
++              <span class="meta-label">Runway</span>
++              <p>creative video workflows. Start here for the first live evaluation</p>
++            </article>
              <article class="hero-proof-item">
-               <span class="meta-label">Kling</span>
+-              <span class="meta-label">Kling</span>
 -              <p>native audio-video outputs. Evidence gap: missing_limitation_evidence</p>
-+              <p>native audio-video outputs. Model for image-to-video, motion control, and native audio.</p>
++              <span class="meta-label">Pika</span>
++              <p>short-form video generation. Keep this as the strongest fallback</p>
              </article>
-           
+-          
              <article class="hero-proof-item">
-               <span class="meta-label">Runway</span>
+-              <span class="meta-label">Runway</span>
 -              <p>creative video workflows. Evidence gap: missing_limitation_evidence</p>
-+              <p>creative video workflows. Suite for creative workflows, editing and generation, and team pipelines.</p>
++              <span class="meta-label">Kling</span>
++              <p>native audio-video outputs. Use as a benchmark or niche fit</p>
              </article>
-           
+-          
      </div>
-@@ -835,8 +888,8 @@
+   
+           
+@@ -794,87 +844,139 @@
+     <main>
+       
+     <section>
+-      <h2>Core verdicts</h2>
++      <h2>Tools we evaluated</h2>
++      <p class="section-copy">Four tools went through this evaluation. Each card below states what we concluded about that tool.</p>
+       <div class="card-grid">
+         
+               <article class="mini-card">
+-                <strong>Luma</strong>
++                <strong>Runway</strong>
+                 <p>Start here for the first live evaluation</p>
+               </article>
+-            
+               <article class="mini-card">
+-                <strong>Kling</strong>
++                <strong>Pika</strong>
+                 <p>Keep this as the strongest fallback</p>
+               </article>
+-            
+               <article class="mini-card">
+-                <strong>Runway</strong>
++                <strong>Kling</strong>
+                 <p>Use as a benchmark or niche fit</p>
+               </article>
+-            
+               <article class="mini-card">
+-                <strong>Pika</strong>
+-                <p>Use as a benchmark or niche fit</p>
++                <strong>Luma</strong>
++                <p>Evaluated this round, but not selected for our recommended set.</p>
+               </article>
+-            
+       </div>
+     </section>
+   
+-    <section class="tool-ranking-section">
++    <section class="tool-evaluation-section">
+       <div class="section-heading">
+         <div>
+-          <p class="section-kicker">Core tools</p>
+-          <h2>Start with the tools that deserve buyer attention first</h2>
++          <p class="section-kicker">Evaluation set</p>
++          <h2>The four tools in this evaluation</h2>
+         </div>
+-        <p class="section-copy">The core tool set anchors this ranking before narrower options are considered.</p>
++        <p class="section-copy">Each card lists the tool's catalogued use cases, what we recommend, and what to confirm on the vendor's own pages before rollout.</p>
+       </div>
+       <div class="card-grid">
+-        <article class="mini-card tool-ranking-card">
++        <article class="mini-card tool-evaluation-card">
+           <div class="comparison-tool-cell">
+-            <strong>Luma</strong>
++            <strong>Runway</strong>
              <span class="comparison-badge">Best</span>
            </div>
-           <p><span class="meta-label">Best for</span> cinematic video generation</p>
+-          <p><span class="meta-label">Best for</span> cinematic video generation</p>
 -          <p><span class="meta-label">Limitation</span> Public pricing clarity is still uneven across tools, so confirm plan limits before rollout.</p>
 -          <p><span class="meta-label">Cost</span> Check current plan limits and credits on the official site before rollout.</p>
-+          <p><span class="meta-label">Limitation</span> Luma is a generation suite, not an editing workflow: it covers cinematic generation and video-to-video edits, so sequencing, captions, and review still land on your team.</p>
-+          <p><span class="meta-label">Cost</span> Luma publishes its plan limits only on Luma's own pricing page, so budget from that page instead of assuming a monthly allowance.</p>
++          <p><span class="meta-label">Best for</span> creative video workflows</p>
++          <p><span class="meta-label">Limitation</span> Runway's catalogued use cases are creative video workflows, editing and generation, and team production pipelines. Our recommendation is to fix the storyboard and the review pass before you open the tool, so the run has a pass/fail bar.</p>
++          <p><span class="meta-label">Cost</span> Confirm current plan limits and credits on Runway's official pricing page before rollout.</p>
            <p><span class="meta-label">When not to use</span> Do not start here if the team only needs a quick one-model experiment and does not need editing or review workflow yet.</p>
          </article>
-       
-@@ -846,8 +899,8 @@
+-      
+-        <article class="mini-card tool-ranking-card">
++        <article class="mini-card tool-evaluation-card">
+           <div class="comparison-tool-cell">
+-            <strong>Kling</strong>
++            <strong>Pika</strong>
              <span class="comparison-badge">Trusted</span>
            </div>
-           <p><span class="meta-label">Best for</span> native audio-video outputs</p>
+-          <p><span class="meta-label">Best for</span> native audio-video outputs</p>
 -          <p><span class="meta-label">Limitation</span> Public pricing clarity is still uneven across tools, so confirm plan limits before rollout.</p>
 -          <p><span class="meta-label">Cost</span> Check current plan limits and credits on the official site before rollout.</p>
-+          <p><span class="meta-label">Limitation</span> Kling is a generation model, not a suite: it covers image-to-video, motion control, and native audio-video output, so it suits demos where the narration and the clip ship together.</p>
-+          <p><span class="meta-label">Cost</span> Kling's pricing page lists plans, credits, and subscription details, so price one demo clip before you price the month.</p>
++          <p><span class="meta-label">Best for</span> short-form video generation</p>
++          <p><span class="meta-label">Limitation</span> Pika's catalogued use cases are short-form video generation, social-first clips, and image-to-video iteration. Our recommendation is to run one complete clip end to end and judge the whole workflow, not only the output.</p>
++          <p><span class="meta-label">Cost</span> Confirm current plan limits and credits on Pika's official pricing page before rollout.</p>
            <p><span class="meta-label">When not to use</span> Do not use this as the default pick if your team still needs clearer proof on fit, pricing, or review workflow.</p>
          </article>
-       
-@@ -857,8 +910,8 @@
+-      
+-        <article class="mini-card tool-ranking-card">
++        <article class="mini-card tool-evaluation-card">
+           <div class="comparison-tool-cell">
+-            <strong>Runway</strong>
++            <strong>Kling</strong>
              <span class="comparison-badge">Trusted</span>
            </div>
-           <p><span class="meta-label">Best for</span> creative video workflows</p>
+-          <p><span class="meta-label">Best for</span> creative video workflows</p>
 -          <p><span class="meta-label">Limitation</span> Public pricing clarity is still uneven across tools, so confirm plan limits before rollout.</p>
 -          <p><span class="meta-label">Cost</span> Check current plan limits and credits on the official site before rollout.</p>
-+          <p><span class="meta-label">Limitation</span> Runway is the broadest of the four: it covers creative workflows, editing and generation, and team production pipelines, so it fits teams that want one tool across the whole pipeline instead of a single generation step.</p>
-+          <p><span class="meta-label">Cost</span> Runway's pricing page covers plans, credits, and subscription options, so check which plan covers the clip count one demo cycle needs.</p>
-           <p><span class="meta-label">When not to use</span> Do not start here if the team only needs a quick one-model experiment and does not need editing or review workflow yet.</p>
+-          <p><span class="meta-label">When not to use</span> Do not start here if the team only needs a quick one-model experiment and does not need editing or review workflow yet.</p>
++          <p><span class="meta-label">Best for</span> native audio-video outputs</p>
++          <p><span class="meta-label">Limitation</span> Kling's catalogued use cases are image-to-video, motion control, and native audio-video outputs. Our recommendation is to write the narration script first, then test Kling's native audio output against the same pass/fail bar you use for every other clip.</p>
++          <p><span class="meta-label">Cost</span> Confirm current plan limits and credits on Kling's official pricing page before rollout.</p>
++          <p><span class="meta-label">When not to use</span> Do not use this as the default pick if your team still needs clearer proof on fit, pricing, or review workflow.</p>
          </article>
-       
-@@ -868,13 +921,72 @@
-             <span class="comparison-badge">Trusted</span>
+-      
+-        <article class="mini-card tool-ranking-card">
++        <article class="mini-card tool-evaluation-card">
+           <div class="comparison-tool-cell">
+-            <strong>Pika</strong>
+-            <span class="comparison-badge">Trusted</span>
++            <strong>Luma</strong>
            </div>
-           <p><span class="meta-label">Best for</span> short-form video generation</p>
+-          <p><span class="meta-label">Best for</span> short-form video generation</p>
 -          <p><span class="meta-label">Limitation</span> Public pricing clarity is still uneven across tools, so confirm plan limits before rollout.</p>
 -          <p><span class="meta-label">Cost</span> Check current plan limits and credits on the official site before rollout.</p>
-+          <p><span class="meta-label">Limitation</span> Pika is a generation model aimed at short-form clips, social-first output, and image-to-video iteration, so it covers the clip step rather than the assembly pass around it.</p>
-+          <p><span class="meta-label">Cost</span> Pika's pricing page covers plans, credits, and subscription details, so confirm the monthly clip allowance before you commit to a recurring demo calendar.</p>
-           <p><span class="meta-label">When not to use</span> Do not use this as the default pick if your team still needs clearer proof on fit, pricing, or review workflow.</p>
+-          <p><span class="meta-label">When not to use</span> Do not use this as the default pick if your team still needs clearer proof on fit, pricing, or review workflow.</p>
++          <p><span class="meta-label">Best for</span> cinematic video generation</p>
++          <p><span class="meta-label">Limitation</span> Luma's catalogued use cases are cinematic video generation, video-to-video edits, and creative production workflows. We did not find independent limitation evidence for Luma in this evaluation, so validate it in a pilot before you rely on it.</p>
++          <p><span class="meta-label">Cost</span> Confirm current plan limits and credits on Luma's official pricing page before rollout.</p>
++          <p><span class="meta-label">When not to use</span> Do not start here if the team only needs a quick one-model experiment and does not need editing or review workflow yet.</p>
          </article>
        </div>
      </section>
@@ -1024,12 +1242,12 @@
 +      <div class="section-heading">
 +        <div>
 +          <p class="section-kicker">Side by side</p>
-+          <h2>Compare the four shortlisted tools at a glance</h2>
++          <h2>Compare the four tools we evaluate at a glance</h2>
 +        </div>
-+        <p class="section-copy">The same claims as the cards above, in one scannable table for fast reads and for AI answer engines.</p>
++        <p class="section-copy">The same claims as the cards above, in one scannable table.</p>
 +      </div>
 +      <table class="comparison-table">
-+        <caption>Best AI product demo video tools for SaaS teams compared by best fit, output style, watch-out, and official source.</caption>
++        <caption>Four AI product demo video tools we evaluate for SaaS teams, compared by what each one is best for, output style, watch-out, and official source.</caption>
 +        <colgroup>
 +          <col style="width: 16%" />
 +          <col style="width: 15%" />
@@ -1048,32 +1266,32 @@
 +        </thead>
 +        <tbody>
 +          <tr>
-+            <th scope="row">Luma</th>
-+            <td>cinematic video generation</td>
-+            <td>Cinematic clips plus video-to-video edits</td>
-+            <td>Luma is a generation suite, not an editing workflow: it covers cinematic generation and video-to-video edits, so sequencing, captions, and review still land on your team.</td>
-+            <td><a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a></td>
-+          </tr>
-+          <tr>
-+            <th scope="row">Kling</th>
-+            <td>native audio-video outputs</td>
-+            <td>Image-to-video and motion control with native audio</td>
-+            <td>Kling is a generation model, not a suite: it covers image-to-video, motion control, and native audio-video output, so it suits demos where the narration and the clip ship together.</td>
-+            <td><a href="https://kling.ai/docs" target="_blank" rel="noreferrer noopener">Kling docs</a></td>
-+          </tr>
-+          <tr>
 +            <th scope="row">Runway</th>
 +            <td>creative video workflows</td>
 +            <td>Creative workflows plus editing and generation for team pipelines</td>
-+            <td>Runway is the broadest of the four: it covers creative workflows, editing and generation, and team production pipelines, so it fits teams that want one tool across the whole pipeline instead of a single generation step.</td>
++            <td>Runway's catalogued use cases are creative video workflows, editing and generation, and team production pipelines. Our recommendation is to fix the storyboard and the review pass before you open the tool, so the run has a pass/fail bar.</td>
 +            <td><a href="https://learn.runwayml.com/" target="_blank" rel="noreferrer noopener">Runway docs</a></td>
 +          </tr>
 +          <tr>
 +            <th scope="row">Pika</th>
 +            <td>short-form video generation</td>
 +            <td>Short-form clips and image-to-video iteration</td>
-+            <td>Pika is a generation model aimed at short-form clips, social-first output, and image-to-video iteration, so it covers the clip step rather than the assembly pass around it.</td>
++            <td>Pika's catalogued use cases are short-form video generation, social-first clips, and image-to-video iteration. Our recommendation is to run one complete clip end to end and judge the whole workflow, not only the output.</td>
 +            <td><a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a></td>
++          </tr>
++          <tr>
++            <th scope="row">Kling</th>
++            <td>native audio-video outputs</td>
++            <td>Image-to-video and motion control with native audio</td>
++            <td>Kling's catalogued use cases are image-to-video, motion control, and native audio-video outputs. Our recommendation is to write the narration script first, then test Kling's native audio output against the same pass/fail bar you use for every other clip.</td>
++            <td><a href="https://kling.ai/docs" target="_blank" rel="noreferrer noopener">Kling docs</a></td>
++          </tr>
++          <tr>
++            <th scope="row">Luma</th>
++            <td>cinematic video generation</td>
++            <td>Cinematic clips plus video-to-video edits</td>
++            <td>Luma's catalogued use cases are cinematic video generation, video-to-video edits, and creative production workflows. We did not find independent limitation evidence for Luma in this evaluation, so validate it in a pilot before you rely on it.</td>
++            <td><a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a></td>
 +          </tr>
 +        </tbody>
 +      </table>
@@ -1082,57 +1300,62 @@
      <section>
        <h2>Source references</h2>
        <ul>
-@@ -896,22 +1008,22 @@
+@@ -896,22 +998,22 @@
              
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
-@@ -951,7 +1063,7 @@
+@@ -951,7 +1053,7 @@
              
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
-@@ -971,12 +1083,12 @@
+@@ -971,15 +1073,17 @@
              
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
        </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/generated-sites/ai-video-workflow-short-form-demo/case-study.html
 +++ b/generated-sites/ai-video-workflow-short-form-demo/case-study.html
 @@ -977,17 +977,17 @@
@@ -1140,19 +1363,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -1161,7 +1384,7 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
@@ -1170,7 +1393,7 @@
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
@@ -1179,16 +1402,25 @@
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
                <li>
+@@ -1051,6 +1051,8 @@
+               </li>
+             
+       </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/generated-sites/ai-video-workflow-short-form-demo/faq.html
 +++ b/generated-sites/ai-video-workflow-short-form-demo/faq.html
 @@ -763,12 +763,12 @@
@@ -1202,7 +1434,7 @@
              <article class="hero-proof-item">
                <span class="meta-label">Open questions</span>
 -              <p>missing_limitation_evidence; high: Check robots, sitemap, and indexable pages</p>
-+              <p>What a demo really costs per vendor: plan limits and failed generations change often, so confirm current numbers on each tool&#39;s own pricing page.</p>
++              <p>What a demo really costs per vendor. Confirm current plan limits and credits on each tool&#39;s own pricing page before rollout.</p>
              </article>
            
      </div>
@@ -1211,19 +1443,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -1232,7 +1464,7 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
@@ -1241,7 +1473,7 @@
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
@@ -1250,16 +1482,25 @@
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
                <li>
+@@ -972,6 +972,8 @@
+               </li>
+             
+       </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/generated-sites/ai-video-workflow-short-form-demo/free-vs-paid.html
 +++ b/generated-sites/ai-video-workflow-short-form-demo/free-vs-paid.html
 @@ -982,17 +982,17 @@
@@ -1267,19 +1508,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -1288,31 +1529,36 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
-@@ -1037,17 +1037,17 @@
+@@ -1037,20 +1037,22 @@
              
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
        </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/generated-sites/ai-video-workflow-short-form-demo/index.html
 +++ b/generated-sites/ai-video-workflow-short-form-demo/index.html
 @@ -1136,17 +1136,17 @@
@@ -1320,19 +1566,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -1341,7 +1587,7 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
@@ -1350,7 +1596,7 @@
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
@@ -1359,16 +1605,25 @@
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
                <li>
+@@ -1210,6 +1210,8 @@
+               </li>
+             
+       </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/generated-sites/ai-video-workflow-short-form-demo/pricing.html
 +++ b/generated-sites/ai-video-workflow-short-form-demo/pricing.html
 @@ -1035,17 +1035,17 @@
@@ -1376,19 +1631,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -1397,31 +1652,36 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
-@@ -1090,17 +1090,17 @@
+@@ -1090,20 +1090,22 @@
              
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
        </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/generated-sites/ai-video-workflow-short-form-demo/template-kit.html
 +++ b/generated-sites/ai-video-workflow-short-form-demo/template-kit.html
 @@ -1044,17 +1044,17 @@
@@ -1429,19 +1689,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -1450,7 +1710,7 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
@@ -1459,7 +1719,7 @@
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
@@ -1468,16 +1728,25 @@
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
                <li>
+@@ -1118,6 +1118,8 @@
+               </li>
+             
+       </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/generated-sites/ai-video-workflow-short-form-demo/use-cases.html
 +++ b/generated-sites/ai-video-workflow-short-form-demo/use-cases.html
 @@ -921,17 +921,17 @@
@@ -1485,19 +1754,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -1506,7 +1775,7 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
@@ -1515,7 +1784,7 @@
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
@@ -1524,16 +1793,25 @@
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
                <li>
+@@ -1000,6 +1000,8 @@
+               </li>
+             
+       </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/generated-sites/ai-video-workflow-short-form-demo/workflow.html
 +++ b/generated-sites/ai-video-workflow-short-form-demo/workflow.html
 @@ -1128,17 +1128,17 @@
@@ -1541,19 +1819,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -1562,7 +1840,7 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
@@ -1571,7 +1849,7 @@
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
@@ -1580,16 +1858,25 @@
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
                <li>
+@@ -1202,6 +1202,8 @@
+               </li>
+             
+       </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/guides/ai-video-diy-vs-freelancer/index.html
 +++ b/guides/ai-video-diy-vs-freelancer/index.html
 @@ -946,17 +946,17 @@
@@ -1597,19 +1884,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -1618,31 +1905,36 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
-@@ -1001,17 +1001,17 @@
+@@ -1001,20 +1001,22 @@
              
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
        </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/hire/ai-video-editor/index.html
 +++ b/hire/ai-video-editor/index.html
 @@ -1028,17 +1028,17 @@
@@ -1650,19 +1942,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -1671,31 +1963,36 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
-@@ -1078,17 +1078,17 @@
+@@ -1078,20 +1078,22 @@
              
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
        </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/pricing/index.html
 +++ b/pricing/index.html
 @@ -1116,17 +1116,17 @@
@@ -1703,19 +2000,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -1724,31 +2021,36 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
-@@ -1171,17 +1171,17 @@
+@@ -1171,20 +1171,22 @@
              
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
        </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/sitemap.xml
 +++ b/sitemap.xml
 @@ -6,51 +6,51 @@
@@ -1822,19 +2124,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -1843,7 +2145,7 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
@@ -1852,7 +2154,7 @@
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
@@ -1861,16 +2163,25 @@
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
                <li>
+@@ -1118,6 +1118,8 @@
+               </li>
+             
+       </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/use-cases/index.html
 +++ b/use-cases/index.html
 @@ -920,17 +920,17 @@
@@ -1878,19 +2189,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -1899,7 +2210,7 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
@@ -1908,7 +2219,7 @@
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
@@ -1917,16 +2228,25 @@
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
                <li>
+@@ -999,6 +999,8 @@
+               </li>
+             
+       </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
 --- a/workflow/index.html
 +++ b/workflow/index.html
 @@ -1127,17 +1127,17 @@
@@ -1934,19 +2254,19 @@
                <li>
                  <a href="https://docs.lumalabs.ai" target="_blank" rel="noreferrer noopener">Luma official docs</a>
 -                 - Luma official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own documentation hub, where you can check current model behaviour, API usage, and input limits before a demo run.
++                 - Luma official docs &#8212; first-party link on docs.lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/changelog" target="_blank" rel="noreferrer noopener">Luma official changelog</a>
 -                 - Luma official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own changelog on lumalabs.ai, where model and feature updates are published between releases.
++                 - Luma official changelog &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
                  <a href="https://lumalabs.ai/pricing" target="_blank" rel="noreferrer noopener">Luma official pricing</a>
 -                 - Luma official pricing page seeded from a common first-party path fallback when search results missed it.
-+                 - Luma's own pricing page, the first-party source for its current plan limits and subscription details.
++                 - Luma official pricing &#8212; first-party link on lumalabs.ai.
                </li>
              
                <li>
@@ -1955,7 +2275,7 @@
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
 -                 - Kling official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Kling's own blog at kling.ai, where model and feature updates are published between releases.
++                 - Kling official changelog &#8212; first-party link on kling.ai.
                </li>
              
                <li>
@@ -1964,7 +2284,7 @@
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
 -                 - Runway official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Runway's own changelog on runwayml.com, where model and feature updates are published between releases.
++                 - Runway official changelog &#8212; first-party link on runwayml.com.
                </li>
              
                <li>
@@ -1973,13 +2293,22 @@
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
 -                 - Pika official changelog page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own changelog on pika.art, where model and feature updates are published between releases.
++                 - Pika official changelog &#8212; first-party link on pika.art.
                </li>
              
                <li>
                  <a href="https://pika.art/docs" target="_blank" rel="noreferrer noopener">Pika official docs</a>
 -                 - Pika official docs page seeded from a common first-party path fallback when search results missed it.
-+                 - Pika's own documentation hub, where you can check current model behaviour, usage limits, and output settings before a demo run.
++                 - Pika official docs &#8212; first-party link on pika.art.
                </li>
              
                <li>
+@@ -1201,6 +1201,8 @@
+               </li>
+             
+       </ul>
++      <p class="section-copy">Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content.</p>
++
+     </section>
+   
+       
