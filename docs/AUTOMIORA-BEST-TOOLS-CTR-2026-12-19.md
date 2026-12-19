@@ -27,14 +27,14 @@ This PR carries only [the mechanical overlay patch](../release-patches/best-tool
   - Regular file count: `76` (root directory `site/`, zero macOS AppleDouble files)
 - **Local candidate archive (not committed to git, exactly like PR #8):**
   - Path (local): `release-artifacts/best-tools-ctr-20261219/site.tar.gz`
-  - SHA-256: `09a4dbaa14ebb2f318c88a35c5ac05b1ce8ca6a5d9405194b10b6957c6ede2d8`
+  - SHA-256: `6b6f7045222f95762989875e3782d48fb70858fa31cf3054ebc4bf9509fca637`
   - Regular file count: `76` (zero macOS AppleDouble files)
 - **Unchanged product page (must remain byte-for-byte identical):**
   - `site/planning-kit/index.html` SHA-256: `8aa5e7467c59c5de67bd70241b260d7da1815d58c10a15942e7d344e37a6237a`
 
 | File inside archive | Baseline SHA-256 | Candidate SHA-256 |
 | --- | --- | --- |
-| `site/best-tools/index.html` | `8844bb5c914dc679ff43bce7c3e0dcce0a29e65a2a05bf23f0468e917a1f72b6` | `05d13629d15a0695f2bece0c3d0505e5547b3a75c47b98127f97740db1d2744a` |
+| `site/best-tools/index.html` | `8844bb5c914dc679ff43bce7c3e0dcce0a29e65a2a05bf23f0468e917a1f72b6` | `7621a5698209994b5fbf2794b4789c3b03408bb93964e9880d5e49b91491c6e9` |
 | `site/case-study/index.html` | `b8b7b705301596e25386e5e91d8cb05d948e0bf34e5371c27859b33882914373` | `dee49a819f260f0ab22932fcd17bcab7c40a201582c18a66a9f9fdba6fcf3b92` |
 | `site/compare/index.html` | `2e78675b02a7a1ae534e7f703af5077073a920787d534d597a5adb797cf7399d` | `9ef45f637a93dc9d0c2b9693acf69a94d173dd5de03300b6226cf5ef03d084cb` |
 | `site/cost/ai-video-production-cost/index.html` | `8becbb1e46fe646c782ae123eb00983b5eade0e801a9f6ef4bf7392f3d22222a` | `bf85d0bdeefa9ec76925a61e6f1deacb1d9b92405df117b090a310d38fbcc0e7` |
@@ -44,7 +44,7 @@ This PR carries only [the mechanical overlay patch](../release-patches/best-tool
 | `site/generated-sites/ai-video-workflow-short-form-demo/ai-video-editor.html` | `aec433a4cefbb8b3ec5dcf611e077a48c37a7c0fc0c32771be81254c10589182` | `6a43ec5d3e0cbf1741a22b72f05c8cd8609e943a18028362025d9198954c1fea` |
 | `site/generated-sites/ai-video-workflow-short-form-demo/ai-video-production-cost.html` | `a8d23489cfc1616268a73e25aee278f58fe5a20cdbbf95addc5c1502b7478c8c` | `75addf187a0c21a80ff033211d2b903f352f911a1755e82905f270ec690f9cb6` |
 | `site/generated-sites/ai-video-workflow-short-form-demo/alternatives.html` | `12c68905eeea6b8943990c353d7131600735864695512118517ac9d30271c7db` | `1272b4cc615e833ed4e5ac6a673814ff41453d5f1e563fb1662cd22b35065d13` |
-| `site/generated-sites/ai-video-workflow-short-form-demo/best-tools.html` | `196e2b819a013c6b76e809efc427e0bcfb96966a3ebaad1528ab68906c18928c` | `2dd5f40d78a3f38bc17a949fc812f5f314d66123242e21a1bbf44d52c3b4eb6f` |
+| `site/generated-sites/ai-video-workflow-short-form-demo/best-tools.html` | `196e2b819a013c6b76e809efc427e0bcfb96966a3ebaad1528ab68906c18928c` | `c8cffc965cf62db32b6d63049ac2e786d668d675707587eefccb41088197ce65` |
 | `site/generated-sites/ai-video-workflow-short-form-demo/case-study.html` | `fad70beaa530db7369782d02f0ad320e537b7b3facd0b60be5fd8af4ec973b63` | `065b382cc14b4ec2de1719fb24fb79e22ca18a80083ad68d7124d55916e2f86e` |
 | `site/generated-sites/ai-video-workflow-short-form-demo/faq.html` | `b28c64ffd5576b6c978a6da4806739f575aa44abf92b2ff00abcb8b35b561c66` | `0ad7f7c89beea6c8b99c0bef9ab59cc9126c8caf7d55f5c50df3da2c179fa917` |
 | `site/generated-sites/ai-video-workflow-short-form-demo/free-vs-paid.html` | `1be1d0ee9444a7cbf64a3a776ca015950d899904a14b1d5cf514dd56896cb6d2` | `9bd647f8d59ff69246b10225ce19c5e3a6d297c8e4b2439c72108b295bd3aeb6` |
@@ -112,7 +112,7 @@ $ node scripts/verify-best-tools-ctr.mjs \
 {
   "status": "PASS",
   "baselineArchiveSha256": "2ca2abc078bddebd2a4da7dcf0209892f42ddf651d09393e150b6ddbc28f7aad",
-  "candidateArchiveSha256": "09a4dbaa14ebb2f318c88a35c5ac05b1ce8ca6a5d9405194b10b6957c6ede2d8",
+  "candidateArchiveSha256": "6b6f7045222f95762989875e3782d48fb70858fa31cf3054ebc4bf9509fca637",
   "totalFiles": 76,
   "changedCount": 26,
   "unchangedCount": 50,
@@ -181,7 +181,7 @@ shasum -a 256 "$WORKDIR/candidate/site/planning-kit/index.html"
 shasum -a 256 \
   "$WORKDIR/candidate/site/best-tools/index.html" \
   "$WORKDIR/candidate/site/sitemap.xml"
-# Expected best-tools/index.html: 05d13629d15a0695f2bece0c3d0505e5547b3a75c47b98127f97740db1d2744a
+# Expected best-tools/index.html: 7621a5698209994b5fbf2794b4789c3b03408bb93964e9880d5e49b91491c6e9
 # Expected sitemap.xml:          f3ab1138cfb9b69148d559a27125191eb09333689321777c8f3a86b59c93c25b
 
 # No internal placeholder may survive
@@ -191,7 +191,7 @@ grep -rn "Evidence gap\|missing_limitation_evidence\|seeded from a common first-
 # Package the candidate archive without macOS AppleDouble files
 COPYFILE_DISABLE=1 tar -czf "$WORKDIR/site.tar.gz" -C "$WORKDIR/candidate" site
 shasum -a 256 "$WORKDIR/site.tar.gz"
-# Expected: 09a4dbaa14ebb2f318c88a35c5ac05b1ce8ca6a5d9405194b10b6957c6ede2d8
+# Expected: 6b6f7045222f95762989875e3782d48fb70858fa31cf3054ebc4bf9509fca637
 
 # Full 76-file diff, HTML/XML and Node VM GA4 verification
 node scripts/verify-best-tools-ctr.mjs \
@@ -204,7 +204,7 @@ node scripts/verify-best-tools-ctr.mjs \
 
 Using a preview or post-publish browser session with identified synthetic parameters (for example `?utm_source=ops_synthetic&utm_medium=qa&utm_campaign=best_tools_ctr_20261219`), visit `/best-tools/` on desktop and mobile viewports:
 
-- Confirm the page title reads `Best AI Product Demo Video Tools for SaaS on a Budget (2026)`, the freshness line `Last reviewed: 2026-12-19` sits under the headline, and the comparison table renders with its caption and five column headers on mobile (the table scrolls horizontally).
+- Confirm the page title reads `Best AI Product Demo Video Tools for SaaS on a Budget (2026)`, the freshness line `Last reviewed: 2026-12-19` sits under the headline, and the comparison table renders with its caption and five column headers on desktop. On mobile the table keeps a 560 px minimum width and scrolls horizontally inside its own container (the page itself must not scroll sideways).
 - Confirm the four tool cards show four **different** Limitation and Cost lines, and that the comparison table's "Watch-out" column repeats those same sentences.
 - Click the `/planning-kit/` CTA link and inspect GA4 network/DebugView: confirm exactly one `asset_cta_click` event fires to `G-0YDYHQCDQC` with `page_path: "/best-tools/"`, `cta_title: "Automiora SaaS Demo Planning Kit"`, and `event_label: "Automiora SaaS Demo Planning Kit ($9.90 USD)"`.
 - Confirm no `purchase` event and no sensitive query/order/customer/token/checkout values are transmitted.

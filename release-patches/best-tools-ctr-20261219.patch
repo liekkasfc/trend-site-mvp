@@ -54,10 +54,11 @@
                event_label: form.dataset.ga4Label || '',
                cta_title: "Open the Product Demo Comparison Worksheet"
              });
-@@ -382,6 +382,17 @@
+@@ -381,6 +381,17 @@
+         color: var(--accent);
          font-size: 0.78rem;
          text-transform: uppercase;
-       }
++      }
 +      .freshness-line {
 +        display: inline-block;
 +        margin-top: 0;
@@ -68,16 +69,19 @@
 +        color: var(--text-muted);
 +        font-size: 0.8rem;
 +        letter-spacing: 0.04em;
-+      }
+       }
        .claim-meta {
          color: var(--accent);
-         font-size: 0.76rem;
-@@ -436,6 +447,36 @@
+@@ -435,7 +446,40 @@
+       }
        .comparison-row--fallback td {
          background: rgba(142, 183, 119, 0.08);
-       }
++      }
 +      .comparison-table-section {
 +        overflow-x: auto;
++      }
++      .comparison-table {
++        table-layout: fixed;
 +      }
 +      .comparison-table caption {
 +        caption-side: top;
@@ -85,7 +89,7 @@
 +        color: var(--text-muted);
 +        font-size: 0.88rem;
 +        text-align: left;
-+      }
+       }
 +      .comparison-table thead th {
 +        border-bottom: 2px solid var(--accent-soft);
 +        color: var(--text-strong);
@@ -95,13 +99,13 @@
 +      }
 +      .comparison-table tbody th[scope="row"] {
 +        color: var(--text-strong);
-+        white-space: nowrap;
 +      }
 +      .comparison-table td,
 +      .comparison-table tbody th {
 +        vertical-align: top;
 +        padding: 12px 10px;
 +        border-bottom: 1px solid var(--border-muted);
++        overflow-wrap: anywhere;
 +      }
 +      .comparison-table a {
 +        color: var(--accent);
@@ -109,12 +113,13 @@
        footer {
          padding: 0 0 32px;
          color: var(--text-muted);
-@@ -453,6 +494,13 @@
+@@ -453,6 +497,14 @@
          .prompt-form-grid {
            grid-template-columns: 1fr;
          }
 +        .comparison-table {
-+          font-size: 0.84rem;
++          min-width: 560px;
++          font-size: 0.8rem;
 +        }
 +        .comparison-table td,
 +        .comparison-table tbody th {
@@ -123,7 +128,7 @@
        }
        :root {
          color-scheme: light;
-@@ -783,6 +831,7 @@
+@@ -783,6 +835,7 @@
          <div class="hero-copy">
            <p class="eyebrow">AI Product Demo Video Workflow</p>
            <h1>Shortlist the best tools for SaaS product demos</h1>
@@ -131,7 +136,7 @@
            <p class="lede">A ranked product demo tool shortlist for SaaS founders and product marketers who need a usable launch asset.</p>
            
      <div class="hero-summary">
-@@ -809,17 +858,17 @@
+@@ -809,17 +862,17 @@
        
              <article class="hero-proof-item">
                <span class="meta-label">Luma</span>
@@ -152,7 +157,7 @@
              </article>
            
      </div>
-@@ -916,8 +965,8 @@
+@@ -916,8 +969,8 @@
              <span class="comparison-badge">Best</span>
            </div>
            <p><span class="meta-label">Best for</span> cinematic video generation</p>
@@ -163,7 +168,7 @@
            <p><span class="meta-label">When not to use</span> Do not start here if the team only needs a quick one-model experiment and does not need editing or review workflow yet.</p>
          </article>
        
-@@ -927,8 +976,8 @@
+@@ -927,8 +980,8 @@
              <span class="comparison-badge">Trusted</span>
            </div>
            <p><span class="meta-label">Best for</span> native audio-video outputs</p>
@@ -174,7 +179,7 @@
            <p><span class="meta-label">When not to use</span> Do not use this as the default pick if your team still needs clearer proof on fit, pricing, or review workflow.</p>
          </article>
        
-@@ -938,8 +987,8 @@
+@@ -938,8 +991,8 @@
              <span class="comparison-badge">Trusted</span>
            </div>
            <p><span class="meta-label">Best for</span> creative video workflows</p>
@@ -185,7 +190,7 @@
            <p><span class="meta-label">When not to use</span> Do not start here if the team only needs a quick one-model experiment and does not need editing or review workflow yet.</p>
          </article>
        
-@@ -949,13 +998,65 @@
+@@ -949,13 +1002,72 @@
              <span class="comparison-badge">Trusted</span>
            </div>
            <p><span class="meta-label">Best for</span> short-form video generation</p>
@@ -208,6 +213,13 @@
 +      </div>
 +      <table class="comparison-table">
 +        <caption>Best AI product demo video tools for SaaS teams compared by best fit, output style, watch-out, and official source.</caption>
++        <colgroup>
++          <col style="width: 16%" />
++          <col style="width: 15%" />
++          <col style="width: 19%" />
++          <col style="width: 33%" />
++          <col style="width: 17%" />
++        </colgroup>
 +        <thead>
 +          <tr>
 +            <th scope="col">Tool</th>
@@ -253,7 +265,7 @@
      <section>
        <h2>Source references</h2>
        <ul>
-@@ -977,22 +1078,22 @@
+@@ -977,22 +1089,22 @@
              
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
@@ -280,7 +292,7 @@
                </li>
              
                <li>
-@@ -1032,7 +1133,7 @@
+@@ -1032,7 +1144,7 @@
              
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
@@ -289,7 +301,7 @@
                </li>
              
                <li>
-@@ -1052,12 +1153,12 @@
+@@ -1052,12 +1164,12 @@
              
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
@@ -859,10 +871,11 @@
                event_label: form.dataset.ga4Label || '',
                cta_title: "Open the Product Demo Comparison Worksheet"
              });
-@@ -383,6 +383,17 @@
+@@ -382,6 +382,17 @@
+         color: var(--accent);
          font-size: 0.78rem;
          text-transform: uppercase;
-       }
++      }
 +      .freshness-line {
 +        display: inline-block;
 +        margin-top: 0;
@@ -873,16 +886,19 @@
 +        color: var(--text-muted);
 +        font-size: 0.8rem;
 +        letter-spacing: 0.04em;
-+      }
+       }
        .claim-meta {
          color: var(--accent);
-         font-size: 0.76rem;
-@@ -437,6 +448,36 @@
+@@ -436,7 +447,40 @@
+       }
        .comparison-row--fallback td {
          background: rgba(142, 183, 119, 0.08);
-       }
++      }
 +      .comparison-table-section {
 +        overflow-x: auto;
++      }
++      .comparison-table {
++        table-layout: fixed;
 +      }
 +      .comparison-table caption {
 +        caption-side: top;
@@ -890,7 +906,7 @@
 +        color: var(--text-muted);
 +        font-size: 0.88rem;
 +        text-align: left;
-+      }
+       }
 +      .comparison-table thead th {
 +        border-bottom: 2px solid var(--accent-soft);
 +        color: var(--text-strong);
@@ -900,13 +916,13 @@
 +      }
 +      .comparison-table tbody th[scope="row"] {
 +        color: var(--text-strong);
-+        white-space: nowrap;
 +      }
 +      .comparison-table td,
 +      .comparison-table tbody th {
 +        vertical-align: top;
 +        padding: 12px 10px;
 +        border-bottom: 1px solid var(--border-muted);
++        overflow-wrap: anywhere;
 +      }
 +      .comparison-table a {
 +        color: var(--accent);
@@ -914,12 +930,13 @@
        footer {
          padding: 0 0 32px;
          color: var(--text-muted);
-@@ -454,6 +495,13 @@
+@@ -454,6 +498,14 @@
          .prompt-form-grid {
            grid-template-columns: 1fr;
          }
 +        .comparison-table {
-+          font-size: 0.84rem;
++          min-width: 560px;
++          font-size: 0.8rem;
 +        }
 +        .comparison-table td,
 +        .comparison-table tbody th {
@@ -928,7 +945,7 @@
        }
        :root {
          color-scheme: light;
-@@ -732,6 +780,7 @@
+@@ -732,6 +784,7 @@
          <div class="hero-copy">
            <p class="eyebrow">AI Product Demo Video Workflow</p>
            <h1>Shortlist the best tools for SaaS product demos</h1>
@@ -936,7 +953,7 @@
            <p class="lede">A ranked product demo tool shortlist for SaaS founders and product marketers who need a usable launch asset.</p>
            
      <div class="hero-summary">
-@@ -758,17 +807,17 @@
+@@ -758,17 +811,17 @@
        
              <article class="hero-proof-item">
                <span class="meta-label">Luma</span>
@@ -957,7 +974,7 @@
              </article>
            
      </div>
-@@ -835,8 +884,8 @@
+@@ -835,8 +888,8 @@
              <span class="comparison-badge">Best</span>
            </div>
            <p><span class="meta-label">Best for</span> cinematic video generation</p>
@@ -968,7 +985,7 @@
            <p><span class="meta-label">When not to use</span> Do not start here if the team only needs a quick one-model experiment and does not need editing or review workflow yet.</p>
          </article>
        
-@@ -846,8 +895,8 @@
+@@ -846,8 +899,8 @@
              <span class="comparison-badge">Trusted</span>
            </div>
            <p><span class="meta-label">Best for</span> native audio-video outputs</p>
@@ -979,7 +996,7 @@
            <p><span class="meta-label">When not to use</span> Do not use this as the default pick if your team still needs clearer proof on fit, pricing, or review workflow.</p>
          </article>
        
-@@ -857,8 +906,8 @@
+@@ -857,8 +910,8 @@
              <span class="comparison-badge">Trusted</span>
            </div>
            <p><span class="meta-label">Best for</span> creative video workflows</p>
@@ -990,7 +1007,7 @@
            <p><span class="meta-label">When not to use</span> Do not start here if the team only needs a quick one-model experiment and does not need editing or review workflow yet.</p>
          </article>
        
-@@ -868,13 +917,65 @@
+@@ -868,13 +921,72 @@
              <span class="comparison-badge">Trusted</span>
            </div>
            <p><span class="meta-label">Best for</span> short-form video generation</p>
@@ -1013,6 +1030,13 @@
 +      </div>
 +      <table class="comparison-table">
 +        <caption>Best AI product demo video tools for SaaS teams compared by best fit, output style, watch-out, and official source.</caption>
++        <colgroup>
++          <col style="width: 16%" />
++          <col style="width: 15%" />
++          <col style="width: 19%" />
++          <col style="width: 33%" />
++          <col style="width: 17%" />
++        </colgroup>
 +        <thead>
 +          <tr>
 +            <th scope="col">Tool</th>
@@ -1058,7 +1082,7 @@
      <section>
        <h2>Source references</h2>
        <ul>
-@@ -896,22 +997,22 @@
+@@ -896,22 +1008,22 @@
              
                <li>
                  <a href="https://runwayml.com/changelog" target="_blank" rel="noreferrer noopener">Runway official changelog</a>
@@ -1085,7 +1109,7 @@
                </li>
              
                <li>
-@@ -951,7 +1052,7 @@
+@@ -951,7 +1063,7 @@
              
                <li>
                  <a href="https://kling.ai/blog" target="_blank" rel="noreferrer noopener">Kling official changelog</a>
@@ -1094,7 +1118,7 @@
                </li>
              
                <li>
-@@ -971,12 +1072,12 @@
+@@ -971,12 +1083,12 @@
              
                <li>
                  <a href="https://pika.art/changelog" target="_blank" rel="noreferrer noopener">Pika official changelog</a>
