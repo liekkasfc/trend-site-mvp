@@ -28,7 +28,7 @@ const EXPECTED_BASELINE_ARCHIVE_SHA256 =
 // copy. Verification of a re-packaged copy must use the unpacked per-file hashes
 // and the file list, as documented in the handoff document.
 const EXPECTED_CANDIDATE_ARCHIVE_SHA256 =
-  '04fe4acf91147f12b180ec0f8f25f791d147950b369173a57f7cd9d9d413e075'
+  '3b7390920384e49d377cdd2d5c57533f63e86138973b56c56cc468c17ed5e273'
 const EXPECTED_PLANNING_KIT_HTML_SHA256 =
   '8aa5e7467c59c5de67bd70241b260d7da1815d58c10a15942e7d344e37a6237a'
 const EXPECTED_FILE_COUNT = 76
@@ -139,7 +139,7 @@ const SOURCE_NOTE =
   "Source links point to each vendor&#39;s own domain where a first-party page exists. We have not re-verified every link&#39;s current content."
 const EXPECTED_TITLE = 'Best AI Product Demo Video Tools for SaaS on a Budget (2026)'
 const EXPECTED_DESCRIPTION =
-  'Compare the best AI product demo video tools for SaaS teams in 2026: what each one is best for, where it breaks, and what a demo really costs.'
+  "Compare AI product demo video tools for SaaS teams by use case, see what to watch for, and check each vendor's official pricing page before you budget."
 const MAX_TITLE_LENGTH = 60
 const MAX_DESCRIPTION_LENGTH = 155
 const FRESHNESS_MARKER = 'Last reviewed: 2026-12-19'
@@ -347,6 +347,31 @@ function extractVerdictCards(html) {
     verdicts.push({ name: match[1].trim(), verdict: match[2].trim() })
   }
   return verdicts
+}
+
+function validateBestToolsAmounts(baselineHtml, candidateHtml, label) {
+  for (const phrase of ['$9.90 USD', 'USD 9.90 one-time']) {
+    assert.equal(
+      candidateHtml.split(phrase).length - 1,
+      baselineHtml.split(phrase).length - 1,
+      `${label}: the number of "${phrase}" strings changed`
+    )
+  }
+  const remaining = candidateHtml.replaceAll('$9.90 USD', '').replaceAll('USD 9.90 one-time', '')
+  const claim = remaining.match(
+    /[$€£]\s*\d|\b(?:USD|EUR|GBP)\s*\d|\d\s*(?:USD|EUR|GBP)\b|\d[\d,]*\s*credits?\b|\b(?:\d{3,4}p|[248]K)\b/i
+  )
+  assert.ok(!claim, `${label}: unexpected price, credits or resolution "${claim?.[0]}"`)
+}
+
+function testBestToolsAmounts() {
+  for (const fixture of ['Pay $99', '$ 10', '3,000 credits', '720p', '1080p', '4K']) {
+    assert.throws(
+      () => validateBestToolsAmounts('', fixture, 'fixture'),
+      /unexpected price, credits or resolution/,
+      `Failed to reject ${fixture}`
+    )
+  }
 }
 
 function validateBestToolsPage(baselineHtml, candidateHtml) {
@@ -625,27 +650,6 @@ function validateBestToolsPage(baselineHtml, candidateHtml) {
       `best-tools: missing required offer phrase "${phrase}"`
     )
   }
-  // the price contract is unchanged: same number of price strings as the baseline
-  for (const phrase of ['$9.90 USD', 'USD 9.90 one-time']) {
-    const count = (text, needle) => text.split(needle).length - 1
-    assert.equal(
-      count(candidateHtml, phrase),
-      count(baselineHtml, phrase),
-      `best-tools: the number of "${phrase}" strings changed`
-    )
-  }
-  // no other USD price may appear on the page
-  const otherPrices = [
-    ...candidateHtml.matchAll(/\$\s?\d+(?:[.,]\d+)*\s?(?:USD|EUR|GBP)/g),
-  ].map((match) => match[0].trim())
-  for (const price of otherPrices) {
-    assert.equal(
-      price,
-      '$9.90 USD',
-      `best-tools: unexpected price string "${price}" on the page`
-    )
-  }
-
   // --- no purchase event --------------------------------------------------
   assert.ok(
     !candidateHtml.includes("'purchase'") && !candidateHtml.includes('"purchase"'),
@@ -793,6 +797,8 @@ function validateGeneratedBestToolsMirror(candidateHtml) {
   assert.equal(title, EXPECTED_TITLE, 'generated-sites mirror: unexpected <title>')
   const description = extractMeta(candidateHtml, 'name', 'description')
   assert.equal(description, EXPECTED_DESCRIPTION, 'generated-sites mirror: unexpected meta description')
+  assert.equal(extractMeta(candidateHtml, 'property', 'og:description'), EXPECTED_DESCRIPTION)
+  assert.equal(extractMeta(candidateHtml, 'name', 'twitter:description'), EXPECTED_DESCRIPTION)
   assert.equal(
     (candidateHtml.match(/<h1\b/gi) || []).length,
     1,
@@ -1015,18 +1021,19 @@ function main() {
     // 4. /best-tools/ content + GA4 contract
     const baselineBestTools = fs.readFileSync(path.join(baselineSite, 'best-tools/index.html'), 'utf8')
     const candidateBestTools = fs.readFileSync(path.join(patchedSite, 'best-tools/index.html'), 'utf8')
+    testBestToolsAmounts()
+    validateBestToolsAmounts(baselineBestTools, candidateBestTools, 'best-tools')
     validateBestToolsPage(baselineBestTools, candidateBestTools)
 
     // 5. generated-sites mirror
-    validateGeneratedBestToolsMirror(
-      fs.readFileSync(
-        path.join(
-          patchedSite,
-          'generated-sites/ai-video-workflow-short-form-demo/best-tools.html'
-        ),
-        'utf8'
-      )
+    const mirror = 'generated-sites/ai-video-workflow-short-form-demo/best-tools.html'
+    const candidateMirror = fs.readFileSync(path.join(patchedSite, mirror), 'utf8')
+    validateBestToolsAmounts(
+      fs.readFileSync(path.join(baselineSite, mirror), 'utf8'),
+      candidateMirror,
+      mirror
     )
+    validateGeneratedBestToolsMirror(candidateMirror)
 
     // 6. sitemap
     validateSitemap(fs.readFileSync(path.join(patchedSite, 'sitemap.xml'), 'utf8'))

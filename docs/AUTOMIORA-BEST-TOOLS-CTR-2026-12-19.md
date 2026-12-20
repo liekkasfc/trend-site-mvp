@@ -1,6 +1,6 @@
-# Best tools CTR Pages overlay — 2026-12-19 JST (revision 2)
+# Best tools CTR Pages overlay — 2026-12-19 JST (revision 3)
 
-> **Revision 2 (2026-12-19, after the independent codex review).** Revision 1 was held back as **not publishable**. This revision fixes the factual copy (item A), aligns the page with the repository's canonical ranking artifact (item B), removes content claims from the source-reference list (item C), removes internal optimisation wording (item D), drops tar byte hashes from the acceptance procedure (item E) and hardens the verification script (item F). Section 4 lists every sentence that was replaced, so server-ops and the owner can diff the visible copy without reading the patch.
+> **Revision 3 (2026-12-20 JST).** The independent review found unverified prices in two source summaries, an overpromising search snippet and incomplete release checks. Sections 4–6 document the corrections and the remaining editorial decisions.
 
 ## Source, funnel context, and boundary
 
@@ -32,7 +32,7 @@ This PR carries only [the mechanical overlay patch](../release-patches/best-tool
 - **Candidate archive (delivered with this PR, not committed to git, exactly like PR #8):**
   - Path (local): `release-artifacts/best-tools-ctr-20261219/site.tar.gz`
   - Regular file count: `76` (root directory `site/`, zero macOS AppleDouble files)
-  - **Its byte hash is deliberately not listed here and is not an acceptance criterion.** A `tar.gz` embeds timestamps and mtimes, so repacking the identical tree yields a different byte hash every time. Verify the *unpacked* tree instead: the 76-file list plus the per-file SHA-256 table in section 3. (The delivered archive's own hash is pinned inside `scripts/verify-best-tools-ctr.mjs` so that the exact artifact shipped with this PR can still be identified; the pin never applies to a re-packed copy.)
+  - Delivered archive SHA-256 `3b7390920384e49d377cdd2d5c57533f63e86138973b56c56cc468c17ed5e273`. The verifier pins this exact download. For a repack, verify the unpacked file set and section 3 hashes.
 - **Unchanged product page (must remain byte-for-byte identical):**
   - `site/planning-kit/index.html` SHA-256: `8aa5e7467c59c5de67bd70241b260d7da1815d58c10a15942e7d344e37a6237a`
 
@@ -44,7 +44,7 @@ This PR carries only [the mechanical overlay patch](../release-patches/best-tool
    - The same pass removed the internal pipeline taxonomy that was leaking into the visible FAQ hero (`Top intents: decision_stage_comparison, commercial_intent_audit, …` and `Open questions: missing_limitation_evidence; high: Check robots, sitemap, and indexable pages`) on `site/faq/index.html` and `site/generated-sites/ai-video-workflow-short-form-demo/faq.html`.
 2. **`site/best-tools/index.html` — SERP snippet + AI-citation quality:**
    - `<title>` rewritten from `Best AI product demo tools for SaaS teams` to `Best AI Product Demo Video Tools for SaaS on a Budget (2026)` (60 characters), carrying "product demo video" plus a budget/affordability angle.
-   - `<meta name="description">` rewritten to `Compare the best AI product demo video tools for SaaS teams in 2026: what each one is best for, where it breaks, and what a demo really costs.` (142 characters). `og:title`, `og:description`, `twitter:title`, `twitter:description` and the three GA4 `page_title` payloads were updated to match.
+   - The meta, Open Graph and Twitter descriptions now read `Compare AI product demo video tools for SaaS teams by use case, see what to watch for, and check each vendor's official pricing page before you budget.` (151 characters). Social titles and all three GA4 `page_title` values match the title.
    - Visible freshness line `Last reviewed: 2026-12-19` directly under the `<h1>` (the page keeps exactly one `<h1>`, the canonical link and the GA4 tag unchanged).
    - One accessible comparison table (`<caption>`, five `<th scope="col">` headers — Tool / Best for / Output style / Watch-out / Official source — and one `<th scope="row">` per tool).
    - The byte-identical boilerplate "Limitation"/"Cost" lines were replaced with tool-specific statements (section 4).
@@ -58,7 +58,7 @@ Verification criterion for server-ops: unpack the tree, confirm **76 regular fil
 
 | File inside archive | Baseline SHA-256 | Candidate SHA-256 |
 | --- | --- | --- |
-| `site/best-tools/index.html` | `8844bb5c914dc679ff43bce7c3e0dcce0a29e65a2a05bf23f0468e917a1f72b6` | `e5ba7029d4787442f4e993770306c9bafa25ced40bf0c1cf2e683ab0f93fcd2b` |
+| `site/best-tools/index.html` | `8844bb5c914dc679ff43bce7c3e0dcce0a29e65a2a05bf23f0468e917a1f72b6` | `7976e5080207e52986c07b99dec414ff7d84cdfa5f7f57c9cb24c9f91c860836` |
 | `site/case-study/index.html` | `b8b7b705301596e25386e5e91d8cb05d948e0bf34e5371c27859b33882914373` | `c192606f837aadaa006ae659e1acae8e8e62a2930d7c3153b3e4848cb6956347` |
 | `site/compare/index.html` | `2e78675b02a7a1ae534e7f703af5077073a920787d534d597a5adb797cf7399d` | `842f5d7c255b0e17dd476628bb8c87df6b8c6d2448bf8665d02f6f4ce79dd4c9` |
 | `site/cost/ai-video-production-cost/index.html` | `8becbb1e46fe646c782ae123eb00983b5eade0e801a9f6ef4bf7392f3d22222a` | `cff389fad5ea088b83d93d77acf296fa35cdf3ec6ccdc6fe5926096cd89ff014` |
@@ -68,7 +68,7 @@ Verification criterion for server-ops: unpack the tree, confirm **76 regular fil
 | `site/generated-sites/ai-video-workflow-short-form-demo/ai-video-editor.html` | `aec433a4cefbb8b3ec5dcf611e077a48c37a7c0fc0c32771be81254c10589182` | `80b217141c23c1ae2b26be2bb921fe0517182fa1bd9bc2516ced3faea6091bea` |
 | `site/generated-sites/ai-video-workflow-short-form-demo/ai-video-production-cost.html` | `a8d23489cfc1616268a73e25aee278f58fe5a20cdbbf95addc5c1502b7478c8c` | `0640bf31f399679ae158ceb3ce0d0115cc5f85ab3d94fbbe197a9959f0fff783` |
 | `site/generated-sites/ai-video-workflow-short-form-demo/alternatives.html` | `12c68905eeea6b8943990c353d7131600735864695512118517ac9d30271c7db` | `06e4921aacb98270473441641ced0594821fdaaefa0e23c1eec36f49628f81d2` |
-| `site/generated-sites/ai-video-workflow-short-form-demo/best-tools.html` | `196e2b819a013c6b76e809efc427e0bcfb96966a3ebaad1528ab68906c18928c` | `7fd4726539037e957ba114d8a90b599562dd8c1bfb6e117b178f21706e3cdb3f` |
+| `site/generated-sites/ai-video-workflow-short-form-demo/best-tools.html` | `196e2b819a013c6b76e809efc427e0bcfb96966a3ebaad1528ab68906c18928c` | `a82e227377a6f292009c7c715f0e0759c1ea63c5aa1d83d1276b1153fbddea9d` |
 | `site/generated-sites/ai-video-workflow-short-form-demo/case-study.html` | `fad70beaa530db7369782d02f0ad320e537b7b3facd0b60be5fd8af4ec973b63` | `d3683854a7149a52cace83ee6b0f421b5650761ffcaa7ea393356e488a5c4bef` |
 | `site/generated-sites/ai-video-workflow-short-form-demo/faq.html` | `b28c64ffd5576b6c978a6da4806739f575aa44abf92b2ff00abcb8b35b561c66` | `d5447efde6e37dcd6df5782555a7e02e6971f037cd60b354b9024b6637421415` |
 | `site/generated-sites/ai-video-workflow-short-form-demo/free-vs-paid.html` | `1be1d0ee9444a7cbf64a3a776ca015950d899904a14b1d5cf514dd56896cb6d2` | `a4172f82f66c62e34867af3aebf13cde54f916c8d3aa99190a2e8da422bc0c32` |
@@ -134,7 +134,7 @@ The page now follows that artifact. Seedance is **not** introduced: replacing Lu
 
 The "Best for" and "When not to use" claims of all four cards are **unchanged** — they are the artifact's own `best_for` / `when_not_to_use` fields, and no card was deleted.
 
-### C. Source references no longer assert what a linked page contains
+### C. Changes to source descriptions
 
 The seven entries that previously carried the internal `seeded from a common first-party path fallback` wording now keep the same link and the same label and describe only where the link points. Example: `Luma official pricing &#8212; first-party link on lumalabs.ai.`
 
@@ -154,7 +154,16 @@ One shared honesty note is now printed under **every** Source references list (2
 
 > Source links point to each vendor's own domain where a first-party page exists. We have not re-verified every link's current content.
 
-The remaining entries in those lists (for example "Runway pricing", "Kling docs", the Tom's Guide and Reddit references) keep their **baseline** pipeline wording untouched — they are not part of this overlay's scope. The shared note above covers them.
+On both best-tools pages, revision 3 keeps the original URLs and anchor text and changes two descriptions.
+
+| Source | Removed summary | Replacement |
+| --- | --- | --- |
+| Tom's Guide | Luma, Pika, Runway and Haiper prices and usage allowances | Third-party comparison. We have not re-verified its current content. |
+| InVideo Kling 3.0 guide | A plan price, credits and estimated minutes by resolution | Third-party guide. We have not re-verified its current content. |
+
+Revision 3 also replaces the promise to explain “where it breaks, and what a demo really costs” in the meta, Open Graph and Twitter descriptions on both pages. The new text matches the use cases, watch-outs and pricing checks in the cards and table.
+
+> Compare AI product demo video tools for SaaS teams by use case, see what to watch for, and check each vendor's official pricing page before you budget.
 
 ### D. Internal optimisation wording removed
 
@@ -162,16 +171,42 @@ The remaining entries in those lists (for example "Runway pricing", "Kling docs"
 
 ### Deliberately unchanged (flagged for the owner)
 
-- `<title>`, `<meta name="description">`, `<h1>` and the lede still describe the page as a shortlist of AI product demo video tools. They were **not** in the review's change list, the page is still a shortlist page backed by the repository's canonical ranking artifact, and the `<title>` has to carry the query-cluster and budget angle for the SERP click-through. The nav label "Best Tools" is shared by every page and was left alone. If the owner wants the headline de-ranked as well, that is a one-line follow-up on the two `/best-tools/` pages.
+- Revision 3 preserves the title, GA4 `page_title`, H1, lede and navigation label on both pages.
 - The planning-kit sentence "Before spending credits testing Luma, Kling, Runway, or Pika, …" is PR #8's copy and lists the tools to test, not a ranking. Left untouched.
 - Other pages (`/compare/`, `/faq/`, …) still carry their own baseline editorial copy about which tool to try first. Aligning those with the canonical artifact is an editorial decision that was explicitly left to the owner.
 
-## 5. Facts that could NOT be verified from this repository's own data (and are therefore NOT asserted)
+## 5. Unverified vendor claims and remaining editorial decisions
 
-- **No exact price for any of the four tools.** The only price strings in this repository's own source data are third-party snippets already on the page (`Luma Labs. limited. $9.99; Pika Labs. 150/month. $10; Runway. 125 total. $15; Haiper. 10/day. $10`), a plan-level Kling figure from a deep-research blog (`~$32.56 per month for 3,000 credits`), a `$20` VidWorkflow figure and a `$200` professional-tier figure. None of them is a first-party price for Luma, Kling, Runway or Pika, so **no per-tool price is stated anywhere on the page**. The cost lines are pointing actions only: "Confirm current plan limits and credits on \<tool\>'s official pricing page before rollout."
-- **No claim about what any vendor pricing, docs or changelog page currently contains.** That is why the source-reference entries were reduced to "first-party link on \<domain\>" and why the shared honesty note was added.
-- **No per-tool credit allowance, clip length, resolution or watermark behaviour.** Not present in `config/tool-catalog.json`, `tool-ranking.json`, the page brief, the claims, or the Source references. This is also why no "monthly clip allowance" style claim is made any more.
-- **No model version numbers or release dates** for Luma / Kling / Runway / Pika. The "official changelog" / "official docs" links are kept, but no changelog entry is quoted.
+We could not verify current vendor prices, allowances or resolution limits. Neither `/best-tools/` nor its generated mirror states those figures. Each Cost line asks readers to check the vendor’s official pricing page. The public page keeps three `$9.90 USD` strings and one `USD 9.90 one-time` for the Planning Kit. The mirror keeps zero of each.
+
+All 23 other changed HTML files retain the baseline third-party summaries, including dollar amounts, credit allowances and resolutions. Revision 3 leaves this editorial content to the owner. The following files still contain amounts.
+
+- `site/case-study/index.html`
+- `site/compare/index.html`
+- `site/cost/ai-video-production-cost/index.html`
+- `site/faq/index.html`
+- `site/free-vs-paid/index.html`
+- `site/generated-sites/ai-video-workflow-short-form-demo/ai-video-diy-vs-freelancer.html`
+- `site/generated-sites/ai-video-workflow-short-form-demo/ai-video-editor.html`
+- `site/generated-sites/ai-video-workflow-short-form-demo/ai-video-production-cost.html`
+- `site/generated-sites/ai-video-workflow-short-form-demo/alternatives.html`
+- `site/generated-sites/ai-video-workflow-short-form-demo/case-study.html`
+- `site/generated-sites/ai-video-workflow-short-form-demo/faq.html`
+- `site/generated-sites/ai-video-workflow-short-form-demo/free-vs-paid.html`
+- `site/generated-sites/ai-video-workflow-short-form-demo/index.html`
+- `site/generated-sites/ai-video-workflow-short-form-demo/pricing.html`
+- `site/generated-sites/ai-video-workflow-short-form-demo/template-kit.html`
+- `site/generated-sites/ai-video-workflow-short-form-demo/use-cases.html`
+- `site/generated-sites/ai-video-workflow-short-form-demo/workflow.html`
+- `site/guides/ai-video-diy-vs-freelancer/index.html`
+- `site/hire/ai-video-editor/index.html`
+- `site/pricing/index.html`
+- `site/templates/index.html`
+- `site/use-cases/index.html`
+- `site/workflow/index.html`
+
+### Ranking evidence
+
 - **The `category` fields of the two sources disagree** for Runway and Luma (`tool-ranking.json`: `editing_suite`; `config/tool-catalog.json`: `video_generation_suite`). The page therefore states the **use cases** (which agree in both sources) and never the category.
 - **`config/tool-catalog.json` is not tracked on this branch.** It exists on `codex/automiora-release-contract-stabilization` (`e0330a0 feat: rank AI video shortlist from tool entities`) and in the working tree at `/Users/max/code/trend-site-mvp/config/tool-catalog.json`. Its `default_use_cases` values were cross-checked against the page's own cards and against `dist/generated/content-artifacts/ai-video-workflow-short-form-demo/tool-ranking.json` before being used.
 - **The local `dist/generated/content-artifacts/ai-video-workflow-short-form-demo/` artifacts are from a different generation run** than the live page: their ranking lists Runway, Pika, **Seedance**, Kling, while the live page listed Luma, Kling, Runway, Pika. Revision 2 follows the artifact's ranking (which is what the review asked for) and therefore keeps Luma visible as "evaluated, not selected".
@@ -187,8 +222,8 @@ $ node scripts/verify-best-tools-ctr.mjs \
   "status": "PASS",
   "scopeNotice": "This script verifies structure, integrity, tracking contracts and the canonical ranking alignment only. It does NOT verify whether a sentence is factually correct; the factual wording of the page still needs a line-by-line human or independent review.",
   "baselineArchiveSha256": "2ca2abc078bddebd2a4da7dcf0209892f42ddf651d09393e150b6ddbc28f7aad",
-  "candidateArchiveSha256": "…",
-  "expectedCandidateArchiveSha256": "…",
+  "candidateArchiveSha256": "3b7390920384e49d377cdd2d5c57533f63e86138973b56c56cc468c17ed5e273",
+  "expectedCandidateArchiveSha256": "3b7390920384e49d377cdd2d5c57533f63e86138973b56c56cc468c17ed5e273",
   "candidateArchiveHashNote": "A tar.gz byte hash is not reproducible. This pin applies to the archive delivered by this PR only; verify any re-packaged copy with the unpacked per-file SHA-256 list and the 76-file list, never with the archive byte hash.",
   "totalFiles": 76,
   "changedCount": 26,
@@ -216,7 +251,7 @@ What the script enforces (it fails loudly, `assert` from `node:assert/strict`, o
 9. Twelve forbidden phrases are rejected on the two `/best-tools/` pages (`for AI answer engines`, `is a generation suite, not an editing workflow`, `is a generation model, not a suite`, `is the broadest of the four`, `publishes its plan limits only`, `monthly clip allowance`, `shortlisted tools`, `Core verdicts`, `deserve buyer attention first`, `anchors this ranking`, `tool-ranking-section`, `tool-ranking-card`).
 10. The seven source-reference entries must use the "first-party link on \<domain\>" wording, and the shared honesty note must be present.
 11. Exactly one `<table>` exists, with a `<caption>`, the five expected `<th scope="col">` headers, one `<th scope="row">` per tool, and table cells that repeat the card claims verbatim.
-12. The planning-kit CTA markup is byte-identical to the baseline; `$9.90 USD`, `USD 9.90 one-time` and `7-day full refund` are present; the number of price strings is unchanged and **no other currency amount** appears on the page; the page emits no `purchase` event and the GA4 event names are unchanged.
+12. The public planning-kit CTA and refund text stay intact. Both best-tools pages preserve baseline offer counts and reject other dollar figures, numeric credits and resolution labels. The public page keeps its GA4 event names and emits no purchase event.
 13. A Node VM replays the page's own inline GA4 handler: clicking the `/planning-kit/` link fires exactly one `asset_cta_click` with `cta_title: "Automiora SaaS Demo Planning Kit"`, `event_label: "Automiora SaaS Demo Planning Kit ($9.90 USD)"`, `page_path: "/best-tools/"`, **no sensitive keys or values**, and a payload identical to the baseline's (only `page_title` differs, because the page title changed). The pre-existing "Open the Product Demo Comparison Worksheet" CTA keeps its default `cta_title`.
 14. The JSON-LD block is still valid JSON, still an `ItemList` of the four tools, in the canonical order, and each description carries that tool's card Best-for, Limitation and canonical verdict.
 15. `site/sitemap.xml` parses as strict XML with exactly 14 distinct `<url>` entries; the 12 changed pages carry `2026-12-19T00:00:00.000Z`, `/` and `/planning-kit/` keep `2026-12-12T00:00:00.000Z`.
@@ -224,11 +259,11 @@ What the script enforces (it fails loudly, `assert` from `node:assert/strict`, o
 
 **Scope limit:** the script does **not** check whether a sentence on the page is factually true. The output says so explicitly. The factual wording was checked line by line by the independent codex review (which produced the round-2 changes) and must be re-checked the same way after this revision.
 
-**Negative-fixture validation:** 29 tampered candidates (round 1's 14 invariants plus 15 new ones for items A–F: wrong badge, badge on Luma, wrong verdict, wrong card order, "for AI answer engines", missing source note, re-worded source entry, "broadest of the four", "generation suite, not an editing workflow", "publishes its plan limits only", ranking heading, tampered mirror page, …) — every one fails with a non-zero exit code.
+**Negative fixtures (35 cumulative).** Revision 2 recorded 29 rejected cases. Revision 3 adds six checks in `testBestToolsAmounts()`. We also ran each through the CLI with a matching modified patch and archive, passing the modified archive’s own SHA-256. All six exited 1 on the new content check. The public page cases were `Pay $99`, `3,000 credits` and `1080p`. The mirror cases were `$ 10`, `720p` and `4K`.
 
 Repository gates: `pnpm install && pnpm validate` passes on this branch (lint + `tsc -b` + `vite build` + `node --check` on the release scripts).
 
-## Server operations (服务器运维): independent acceptance, release, and rollback
+## 6. Server operations (服务器运维): independent acceptance, release, and rollback
 
 ### 1. Verify the active Pages baseline
 
@@ -258,15 +293,32 @@ tar -xzf "$BASELINE_ARCHIVE" -C "$WORKDIR/candidate"
 shasum -a 256 "$WORKDIR/candidate/site/planning-kit/index.html"
 # Expected: 8aa5e7467c59c5de67bd70241b260d7da1815d58c10a15942e7d344e37a6237a
 
-# Exactly 76 regular files, and only the 26 files in the table above may differ
-find "$WORKDIR/candidate/site" -type f | wc -l
-# Expected: 76
-diff -rq "$WORKDIR/baseline/site" "$WORKDIR/candidate/site" | sed 's/^Files //; s/ differ$//'
+# Require the same 76 paths, 26 changed files and 50 unchanged files.
+# Run from the repository root. Check both SHA-256 columns of all 26 section 3 rows.
+python3 - "$WORKDIR" <<'PYTHON'
+from pathlib import Path
+from hashlib import sha256
+import re, sys
 
-# The 26 changed files must match the per-file SHA-256 table in section 3
-shasum -a 256 "$WORKDIR/candidate/site/best-tools/index.html" "$WORKDIR/candidate/site/sitemap.xml"
-# Expected best-tools/index.html: e5ba7029d4787442f4e993770306c9bafa25ced40bf0c1cf2e683ab0f93fcd2b
-# Expected sitemap.xml:          f3ab1138cfb9b69148d559a27125191eb09333689321777c8f3a86b59c93c25b
+def inventory(name):
+    root = Path(sys.argv[1]) / name / "site"
+    return {p.relative_to(root).as_posix(): sha256(p.read_bytes()).hexdigest()
+            for p in root.rglob("*") if p.is_file()}
+
+before, after = inventory("baseline"), inventory("candidate")
+table = Path("docs/AUTOMIORA-BEST-TOOLS-CTR-2026-12-19.md").read_text()
+rows = re.findall(r"^\| `site/([^`]+)` \| `([0-9a-f]{64})` \| `([0-9a-f]{64})` \|$", table, re.M)
+expected = {p: (a, b) for p, a, b in rows}
+if len(after) != 76 or before.keys() != after.keys():
+    sys.exit("File inventory mismatch")
+changed = {p: (before[p], after[p]) for p in after if before[p] != after[p]}
+if len(rows) != 26 or len(changed) != 26 or changed != expected:
+    sys.exit("Section 3 mismatch")
+if after["planning-kit/index.html"] != "8aa5e7467c59c5de67bd70241b260d7da1815d58c10a15942e7d344e37a6237a":
+    sys.exit("Planning Kit mismatch")
+print("PASS 76 files, 26 changed, 50 unchanged")
+PYTHON
+if [ "$?" -ne 0 ]; then exit 1; fi
 
 # No internal placeholder may survive
 grep -rn "Evidence gap\|missing_limitation_evidence\|seeded from a common first-party path fallback" "$WORKDIR/candidate/site" \
@@ -313,7 +365,7 @@ Publish the **unpacked** candidate directory to the existing Cloudflare Pages pr
 
 ```bash
 # Example Wrangler Pages deploy (run with server-ops credentials only)
-wrangler pages deploy "$WORKDIR/candidate/site" --project-name <existing-pages-project> --branch main
+wrangler pages deploy "$WORKDIR/candidate/site" --project-name automiora-site --branch main
 ```
 
 After deployment:
@@ -330,7 +382,7 @@ Rollback is a direct Cloudflare Pages redeploy of the verified baseline archive 
 ```bash
 ROLLBACK_DIR="$(mktemp -d)"
 tar -xzf "$BASELINE_ARCHIVE" -C "$ROLLBACK_DIR"
-wrangler pages deploy "$ROLLBACK_DIR/site" --project-name <existing-pages-project> --branch main
+wrangler pages deploy "$ROLLBACK_DIR/site" --project-name automiora-site --branch main
 ```
 
 No Worker, D1, R2, Creem product/webhook, WAF or Access rollback is required.
