@@ -1,3 +1,6 @@
+import { createCreemTestCheckout, handleCreemTestWebhook, deliverCreemTestAsset, creemTestSummary, creemTestSuccess } from './creem-test.ts'
+import { createCreemLiveCheckout, handleCreemLiveWebhook, deliverCreemLiveAsset, creemLiveSummary, creemLiveSuccess } from './creem-live.ts'
+
 export interface Env {
   DB: D1Database
   ASSET_BUCKET: R2Bucket
@@ -13,6 +16,21 @@ export interface Env {
   DELIVERY_TOKEN_TTL_HOURS?: string
   ASSET_OWNER_EMAIL?: string
   CONSULT_OWNER_EMAIL?: string
+  OPS_API_TOKEN?: string
+  CREEM_TEST_API_KEY?: string
+  CREEM_TEST_WEBHOOK_SECRET?: string
+  CREEM_TEST_PRODUCT_ID?: string
+  CREEM_TEST_R2_OBJECT_KEY?: string
+  CREEM_TEST_ASSET_SLUG?: string
+  CREEM_TEST_SUCCESS_URL?: string
+  CREEM_TEST_ONLY?: string
+  CREEM_LIVE_ENABLED?: string
+  CREEM_LIVE_API_KEY?: string
+  CREEM_LIVE_WEBHOOK_SECRET?: string
+  CREEM_LIVE_PRODUCT_ID?: string
+  CREEM_LIVE_R2_OBJECT_KEY?: string
+  CREEM_LIVE_ASSET_SLUG?: string
+  CREEM_LIVE_SUCCESS_URL?: string
 }
 
 type JsonRecord = Record<string, unknown>
@@ -51,6 +69,18 @@ const DEFAULT_ALLOWED_ORIGINS = [
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
+
+    if (env.CREEM_TEST_ONLY === 'true' &&
+        url.pathname !== '/health' &&
+        !url.pathname.startsWith('/v1/creem-test/') &&
+        !url.pathname.startsWith('/v1/ops/creem-test/')) {
+      return json({ ok: false, error: 'Not found' }, 404)
+    }
+
+    if (url.pathname.startsWith('/v1/ops/')) {
+      const authorized = await authorizeOpsRequest(request, env)
+      if (authorized) return withCors(request, env, authorized)
+    }
 
     if (request.method === 'OPTIONS') {
       return withCors(request, env, new Response(null, { status: 204 }))
@@ -91,6 +121,74 @@ export default {
 
     if (request.method === 'POST' && url.pathname === '/v1/consult-requests') {
       return withCors(request, env, await handleConsultRequest(request, env))
+    }
+
+    if (request.method === 'POST' && url.pathname === '/v1/ops/creem-test/checkouts') {
+      return withCors(request, env, await createCreemTestCheckout(env))
+    }
+
+    if (request.method === 'GET' && url.pathname === '/v1/ops/creem-test/summary') {
+      return withCors(request, env, await creemTestSummary(env))
+    }
+
+    if (request.method === 'POST' && url.pathname === '/v1/ops/creem-live/checkouts') {
+      return withCors(request, env, await createCreemLiveCheckout(env))
+    }
+
+    if (request.method === 'POST' && url.pathname === '/v1/creem-live/checkouts') {
+      return withCors(request, env, await createCreemLiveCheckout(env))
+    }
+
+    if (request.method === 'GET' && url.pathname === '/v1/ops/creem-live/summary') {
+      return withCors(request, env, await creemLiveSummary(env))
+    }
+
+    if (request.method === 'POST' && url.pathname === '/v1/creem-live/webhook') {
+      return withCors(request, env, await handleCreemLiveWebhook(request, env,
+        async (email, deliveryUrl) => {
+          const from = trimText(env.ASSET_FROM_EMAIL, 320)
+          if (!from) return 'not_configured'
+          const dispatch = await sendTransactionalEmail(env, {
+            from,
+            to: email,
+            subject: 'Your Automiora SaaS Demo Planning Kit',
+            html: `<p>Your purchase is ready.</p><p><a href="${escapeHtml(deliveryUrl)}">Download the planning kit</a></p>`,
+          })
+          return dispatch.status
+        }, url.origin))
+    }
+
+    if (request.method === 'GET' && url.pathname === '/v1/creem-live/success') {
+      return creemLiveSuccess(request, env)
+    }
+
+    const creemLiveDelivery = url.pathname.match(/^\/v1\/creem-live\/deliver\/([a-zA-Z0-9_-]+)$/)
+    if ((request.method === 'GET' || request.method === 'HEAD') && creemLiveDelivery) {
+      return withCors(request, env, await deliverCreemLiveAsset(request, env, creemLiveDelivery[1]))
+    }
+
+    if (request.method === 'POST' && url.pathname === '/v1/creem-test/webhook') {
+      return withCors(request, env, await handleCreemTestWebhook(request, env,
+        async (email, deliveryUrl) => {
+          const from = trimText(env.ASSET_FROM_EMAIL, 320)
+          if (!from) return 'not_configured'
+          const dispatch = await sendTransactionalEmail(env, {
+            from,
+            to: email,
+            subject: 'Your SaaS demo planning pack test delivery',
+            html: `<p>Your test purchase is ready.</p><p><a href="${escapeHtml(deliveryUrl)}">Download the planning pack</a></p>`,
+          })
+          return dispatch.status
+        }, url.origin))
+    }
+
+    if (request.method === 'GET' && url.pathname === '/v1/creem-test/success') {
+      return creemTestSuccess(request, env)
+    }
+
+    const creemTestDelivery = url.pathname.match(/^\/v1\/creem-test\/deliver\/([a-zA-Z0-9_-]+)$/)
+    if ((request.method === 'GET' || request.method === 'HEAD') && creemTestDelivery) {
+      return withCors(request, env, await deliverCreemTestAsset(request, env, creemTestDelivery[1]))
     }
 
     if (request.method === 'GET' && url.pathname === '/v1/ops/summary') {
@@ -135,6 +233,28 @@ export default {
 
     return withCors(request, env, json({ ok: false, error: 'Not found' }, 404))
   },
+}
+
+async function authorizeOpsRequest(request: Request, env: Env): Promise<Response | null> {
+  const expected = (env.OPS_API_TOKEN ?? '').trim()
+  if (!expected) return json({ ok: false, error: 'Operations API is unavailable.' }, 503)
+
+  const authorization = request.headers.get('Authorization') ?? ''
+  const supplied = authorization.startsWith('Bearer ') ? authorization.slice(7) : ''
+  if (!supplied) return json({ ok: false, error: 'Unauthorized.' }, 401)
+
+  const encoder = new TextEncoder()
+  const [expectedHash, suppliedHash] = await Promise.all([
+    crypto.subtle.digest('SHA-256', encoder.encode(expected)),
+    crypto.subtle.digest('SHA-256', encoder.encode(supplied)),
+  ])
+  const expectedBytes = new Uint8Array(expectedHash)
+  const suppliedBytes = new Uint8Array(suppliedHash)
+  let mismatch = 0
+  for (let index = 0; index < expectedBytes.length; index += 1) {
+    mismatch |= expectedBytes[index] ^ suppliedBytes[index]
+  }
+  return mismatch === 0 ? null : json({ ok: false, error: 'Unauthorized.' }, 401)
 }
 
 async function handleAssetLead(request: Request, env: Env): Promise<Response> {
@@ -1421,7 +1541,7 @@ function withCors(request: Request, env: Env, response: Response): Response {
     headers.set('Vary', 'Origin')
   }
   headers.set('Access-Control-Allow-Methods', 'GET,HEAD,POST,OPTIONS')
-  headers.set('Access-Control-Allow-Headers', 'Content-Type')
+  headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization')
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
