@@ -13,7 +13,9 @@
 
 ## 店铺与交易列表
 
-Worker 使用 CREEM_LIVE_PRODUCT_ID 或 CREEM_TEST_PRODUCT_ID 查询商品。直连生产时默认使用已登记的规划套件商品 ID，直连沙箱需配置 CREEM_TEST_PRODUCT_ID。校验商品 id、环境、archived=false 和 store_id，并与 webhook 的 store_id 交叉核对。可用 CREEM_LIVE_STORE_ID 或 CREEM_TEST_STORE_ID 额外指定独立的预期店铺 ID。未配置时以已知商品 ID 为身份依据。若商品接口缺少必需字段或店铺不符，报告错误并停止零交易判定。
+店铺身份以商品存在性为主判据。Worker 用 CREEM_LIVE_PRODUCT_ID 或 CREEM_TEST_PRODUCT_ID 调用 `GET /v1/products?product_id=…`。直连生产默认使用已登记的规划套件商品 ID，直连沙箱需配置 CREEM_TEST_PRODUCT_ID。商品 ID 和 mode 必须与当前配置一致。支持 snake_case 商品响应的 `status: "active"`，也支持 camelCase 形状的 `archived: false` 和 `storeId`。两种生命周期字段同时出现时须一致，任一表示归档都会报错。商品查不到、环境不符或无法确认启用时，不判定零交易。
+
+店铺 ID 用于交叉核对。生产默认值为 `sto_2f8Q03V1xeBPbsLTm4JCGr`（xentiora），可用 CREEM_LIVE_STORE_ID 覆盖。沙箱店铺 ID 未知，默认仅以商品存在性判断身份，并在顶层 warnings 说明无法独立核对；如已知，可设置 CREEM_TEST_STORE_ID。商品响应缺少 store_id、storeId 和 store.id 时只记 warning，继续核对 webhook 的 store_id。没有预设或商品侧店铺 ID 时，以 webhook 列表提供的店铺 ID 检查各项一致性。店铺 ID 冲突会报错并跳过密钥读取。
 
 仅在店铺核验通过、分页完整一致、total_records 为数字 0 且 items 为空数组时，creem.storeReportsZeroTransactions 才为 true，note 显示“Creem 店铺报告交易总数为 0”。有交易但没有已支付记录时，该标记为 false。读不到列表或分页矛盾时 creem 为 null，ok 为 false，详见 errors。脚本独立检查 ok、errors、注册、密钥和每项 mismatch，任何异常均退出 1。
 

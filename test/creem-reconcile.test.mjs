@@ -15,13 +15,13 @@ const order = { checkout_id: 'ch_one', order_id: 'ord_one', currency: 'USD', pai
 const events = [{ object_id: 'ch_one' }]
 
 async function check(t, { sandbox = false, hooks = [hook], payments = [], orders = [], refunds = [], callbacks = [],
-  mismatch = false, failure = false, noSecret = false, pagination = p => p, calls = [], product = {}, transform = body => body } = {}) {
+  mismatch = false, failure = false, noSecret = false, pagination = p => p, calls = [], product = {}, defaultStore = false, transform = body => body } = {}) {
   const secret = randomUUID()
   const key = randomUUID()
   const token = randomUUID()
   const prefix = sandbox ? 'CREEM_TEST_' : 'CREEM_LIVE_'
   const env = {
-    [prefix + 'PRODUCT_ID']: 'prod_mock', [prefix + 'STORE_ID']: 'store_mock',
+    [prefix + 'PRODUCT_ID']: 'prod_mock', [prefix + 'STORE_ID']: defaultStore ? undefined : 'store_mock',
     OPS_API_TOKEN: token, [prefix + 'API_KEY']: key,
     [prefix + 'WEBHOOK_SECRET']: noSecret ? undefined : mismatch ? randomUUID() : secret,
     DB: { prepare(sql) {
@@ -39,6 +39,7 @@ async function check(t, { sandbox = false, hooks = [hook], payments = [], orders
     if (failure) return new Response(secret, { status: 403 })
     if (u.pathname === '/v1/products') {
       assert.equal(u.searchParams.get('product_id'), 'prod_mock')
+      if (product === null) return new Response(null, { status: 404 })
       return Response.json({ id: 'prod_mock', mode: sandbox ? 'test' : 'prod', store_id: 'store_mock', archived: false, ...product })
     }
     const page = Number(u.searchParams.get('page_number'))
@@ -328,4 +329,60 @@ test('CLI checks errors, registration, secret and mismatch independently of ok',
       'scripts/verify-creem-reconciliation.mjs'], { env: { OPS_API_TOKEN: randomUUID() } })
     assert.equal(child.status, patch ? 1 : 0)
   }
+})
+
+const liveStore = 'sto_2f8Q03V1xeBPbsLTm4JCGr'
+const liveHook = { ...hook, store_id: liveStore }
+const apiProduct = { store_id: undefined, archived: undefined, status: 'active', billing_type: 'onetime' }
+
+test('active API product without store uses product identity and warns', async t => {
+  const r = await check(t, { defaultStore: true, hooks: [liveHook], product: apiProduct })
+  assert.equal(r.ok, true)
+  assert.equal(r.creem.storeReportsZeroTransactions, true)
+  assert.deepEqual(r.errors, [])
+  assert.ok(r.warnings.some(w => w.includes('未提供 store')))
+})
+
+for (const fields of [{ storeId: liveStore }, { store: { id: liveStore } }, { store_id: liveStore }]) {
+  test('default production store matches ' + Object.keys(fields)[0], async t => {
+    const product = { store_id: undefined, archived: false, ...fields }
+    const r = await check(t, { defaultStore: true, hooks: [liveHook], product })
+    assert.equal(r.ok, true)
+    assert.deepEqual(r.warnings, [])
+  })
+}
+
+for (const [name, product, reason] of [
+  ['404', null, '店铺里没有我们的商品'],
+  ['unrelated ID', { ...apiProduct, id: 'prod_other' }, '店铺里没有我们的商品'],
+  ['wrong environment', { ...apiProduct, mode: 'test' }, '环境'],
+  ['archived status', { ...apiProduct, status: 'archived' }, '商品已归档'],
+  ['archived flag', { store_id: undefined, storeId: liveStore, archived: true }, '商品已归档'],
+  ['conflicting lifecycle', { status: 'active', archived: true }, '商品已归档'],
+  ['conflicting stores', { store_id: liveStore, storeId: 'sto_other' }, '店铺'],
+  ['wrong default store', { store_id: undefined, storeId: 'sto_other' }, '店铺'],
+]) {
+  test('product validation rejects ' + name, async t => {
+    const calls = []
+    const r = await check(t, { defaultStore: true, hooks: [liveHook], product, calls })
+    assert.equal(r.ok, false)
+    assert.equal(r.creem, null)
+    assert.ok(r.errors.some(e => e.includes(reason)))
+    assert.ok(!calls.some(c => c.endsWith('/secret')))
+  })
+}
+
+test('default production store still applies when product omits store', async t => {
+  const r = await check(t, { defaultStore: true, product: apiProduct })
+  assert.equal(r.ok, false)
+  assert.equal(r.creem, null)
+  assert.ok(r.errors.some(e => e.includes('Webhook 店铺')))
+})
+
+test('sandbox without pinned store relies on active product and warns', async t => {
+  const sandboxHook = { ...hook, mode: 'test', url: 'https://creem-test-api.automiora.com/v1/creem-test/webhook' }
+  const r = await check(t, { sandbox: true, defaultStore: true, product: apiProduct, hooks: [sandboxHook] })
+  assert.equal(r.ok, true)
+  assert.ok(r.warnings.some(w => w.includes('沙箱')))
+  assert.equal(r.webhook.secretMatches, true)
 })

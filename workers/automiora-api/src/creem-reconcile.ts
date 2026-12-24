@@ -1,6 +1,7 @@
 import type { CreemLiveEnv } from './creem-live.ts'
 import type { CreemTestEnv } from './creem-test.ts'
 
+const DEFAULT_LIVE_STORE = 'sto_2f8Q03V1xeBPbsLTm4JCGr'
 const CREEM_LIVE_API = 'https://api.creem.io'
 const CREEM_TEST_API = 'https://test-api.creem.io'
 type Row = Record<string, unknown>
@@ -89,25 +90,48 @@ async function digest(secret: string) {
 }
 
 type Identity = { mode: Mode, productId?: string, storeId?: string }
-const storeError = '店铺身份不符，这个 API key 指向的不是我们的店铺'
 
-async function verifyStore(client: ReturnType<typeof creemClient>, identity: Identity, errors: string[]) {
+async function verifyProduct(client: ReturnType<typeof creemClient>, identity: Identity, errors: string[], warnings: string[]) {
   const { productId, mode, storeId } = identity
   if (!productId || !id(productId) || productId.startsWith('REPLACE_')) {
     errors.push('Missing or invalid configured product ID')
     return null
   }
-  const product = record(await client.get('products?product_id=' + encodeURIComponent(productId), 'product'))
-  const store = product.store_id
-  if (typeof store !== 'string' || !id(store) || product.archived !== false || !product.id || !product.mode) {
-    errors.push('店铺校验失败，商品已归档或无法确认商品及店铺信息')
+  const raw = await client.get('products?product_id=' + encodeURIComponent(productId), 'product')
+  if (raw === null && !errors.includes('product HTTP 404')) {
+    errors.push('店铺校验失败，无法读取商品')
     return null
   }
-  if (product.id !== productId || product.mode !== mode || (storeId !== undefined && store !== storeId)) {
-    errors.push(storeError)
+  const product = record(raw)
+  if (product.id !== productId) {
+    errors.push('这个 API key 指向的店铺里没有我们的商品')
     return null
   }
-  return store
+  if (product.mode !== mode) {
+    errors.push('店铺校验失败，商品环境不符')
+    return null
+  }
+  // If both lifecycle fields exist, neither can override an inactive signal.
+  if (product.status === 'archived' || product.archived === true) {
+    errors.push('店铺校验失败，商品已归档')
+    return null
+  }
+  if ((product.status === undefined && product.archived === undefined) ||
+      (product.status !== undefined && product.status !== 'active') ||
+      (product.archived !== undefined && product.archived !== false)) {
+    errors.push('店铺校验失败，无法确认商品处于 active 状态')
+    return null
+  }
+  const stores = [product.store_id, product.storeId, record(product.store).id].filter(v => v != null)
+  const first = stores[0]
+  if (stores.length && (typeof first !== 'string' || !id(first) || stores.some(v => v !== first) ||
+      (storeId !== undefined && first !== storeId))) {
+    errors.push('店铺校验失败，商品店铺 ID 与预期不符或字段冲突')
+    return null
+  }
+  if (!stores.length) warnings.push('商品响应未提供 store 字段，已使用商品存在性作为店铺身份依据')
+  if (mode === 'test' && !storeId) warnings.push('沙箱预期店铺 ID 未配置，无法独立核对店铺 ID')
+  return { storeId: storeId ?? (typeof first === 'string' ? first : undefined) }
 }
 
 async function inspectHooks(rows: Row[] | null, client: ReturnType<typeof creemClient>, targetUrl: string,
@@ -123,7 +147,6 @@ async function inspectHooks(rows: Row[] | null, client: ReturnType<typeof creemC
     const sameStore = store !== null && hook.store_id === store
     if (!sameStore) {
       reasons.push('store mismatch or unverified')
-      if (store) errors.push('Webhook 店铺与商品店铺不一致或缺少店铺 ID')
     }
     let addressMatches = false
     try {
@@ -309,14 +332,19 @@ async function collect(identity: Identity, db: D1Database, signal: AbortSignal, 
   const live = mode === 'prod'
   const target = live ? 'https://api.automiora.com/v1/creem-live/webhook' : 'https://creem-test-api.automiora.com/v1/creem-test/webhook'
   const client = creemClient(mode, key, errors, signal)
-  const [store, hooks, rows, local] = await Promise.all([
-    verifyStore(client, identity, errors),
+  const warnings: string[] = []
+  const [product, hooks, rows, local] = await Promise.all([
+    verifyProduct(client, identity, errors, warnings),
     client.list('webhooks'),
     client.list('transactions/search'),
     ledger(db, live ? 'creem_live' : 'creem_test', signal).catch(() => { errors.push('D1 unavailable'); return null }),
   ])
-  const webhook = await inspectHooks(hooks, client, target, mode, store, secret, errors)
-  const storeVerified = store !== null && hooks !== null && hooks.every(hook => hook.store_id === store)
+  const candidate = product?.storeId ?? hooks?.[0]?.store_id
+  const store = product && typeof candidate === 'string' ? id(candidate) : null
+  const storeVerified = product !== null && hooks !== null &&
+    hooks.every(hook => store !== null && hook.store_id === store)
+  if (product && hooks && !storeVerified) errors.push('Webhook 店铺与预期不一致或缺少店铺 ID')
+  const webhook = await inspectHooks(hooks, client, target, mode, storeVerified ? store : null, secret, errors)
   const creem = storeVerified && rows ? transactions(rows, local?.orders ?? [], mode, errors) : null
   const differences = local && creem && compare(local, creem)
   if (differences) {
@@ -328,12 +356,12 @@ async function collect(identity: Identity, db: D1Database, signal: AbortSignal, 
   }
   return Response.json({
     ok: !errors.length && webhook.secretMatches === true, mode, checkedAt: new Date().toISOString(),
-    webhook, creem, d1: local?.summary ?? null, mismatch, errors,
+    webhook, creem, d1: local?.summary ?? null, mismatch, errors, warnings,
   }, { headers: { 'Cache-Control': 'no-store' } })
 }
 
 export async function creemLiveReconcile(env: CreemLiveEnv & { CREEM_LIVE_STORE_ID?: string }): Promise<Response> {
-  return reconcile({ mode: 'prod', productId: env.CREEM_LIVE_PRODUCT_ID, storeId: env.CREEM_LIVE_STORE_ID },
+  return reconcile({ mode: 'prod', productId: env.CREEM_LIVE_PRODUCT_ID, storeId: env.CREEM_LIVE_STORE_ID ?? DEFAULT_LIVE_STORE },
     env.DB, env.CREEM_LIVE_API_KEY, env.CREEM_LIVE_WEBHOOK_SECRET)
 }
 
