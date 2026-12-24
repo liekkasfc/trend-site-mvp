@@ -14,7 +14,7 @@
 ## 读报告
 
 - ok 是总判定，mode 是环境，checkedAt 为 UTC 完成时间。errors 列出字段缺失、读取失败和差异名称。HTTP 错误只给状态，不回显响应正文。上游不可用时对应数据为 null，无法比较的差异项省略。
-- webhook.targetUrl 为预期回调地址。endpoints 列出 HTTPS 路径匹配项的 id、脱敏 url、events、status、exact（主机和路径准确匹配）、eligible（可接收 checkout.completed 的 HTTP 订阅）、secretMatches 与 secretFingerprint。registered 表示有符合订阅条件的端点。仅路径后缀匹配会报警，防止其他主机造成误判。targetEvents、secretMatches 和 secretFingerprint 取优先匹配项。指纹为 Creem 端 secret 的 SHA-256 前 8 位十六进制，仅供识别，比较使用完整摘要。按 [Creem Webhooks 文档](https://docs.creem.io/code/webhooks)，空事件数组表示全部订阅。refund.created 建议订阅，缺少它不单独判失败。
+- webhook.targetUrl 为预期回调地址。endpoints 列出端点的 id、脱敏 url（地址不符时为 null）、events、status、exact（严格命中）、eligible（可接收 checkout.completed 的 HTTP 订阅）、secretMatches 与 secretFingerprint。registered 表示有符合订阅条件的端点。webhook 是否指向我们，必须 origin + pathname + method 严格相等才算命中，只有命中且订阅有效后才读取并比对 secret。生产与沙箱各自匹配指定基址、路径及 POST，尾斜杠不同也不匹配。若平台未提供 method，无法确认 POST，按未核验报警。status 缺失时标记 unknown，不推定启用。targetEvents、secretMatches 和 secretFingerprint 取优先匹配项。指纹为 Creem 端 secret 的 SHA-256 前 8 位十六进制，仅供识别，比较使用完整摘要。按 [Creem Webhooks 文档](https://docs.creem.io/code/webhooks)，空事件数组表示全部订阅。refund.created 建议订阅，缺少它不单独判失败。
 - creem.paidCount / refundedCount 统计 paid / refunded 列表。checkoutId 优先取平台值，也可经 orderId 反查 D1。currency 取交易币种，paidMinor / refundedMinor 为最小单位整数，USD 990 表示 9.90 美元。createdAt 是交易时间，未必是退款时间。已退款支付保留原付款，并按累计退款额进入退款列表。缺失字段返回 null 并报警，未知状态不计为成功。
 - d1.orders、refunds、events、deliveries 分别是订单行数、退款行数、checkout.completed 事件行数和交付次数。ordersByCurrency 按 currency 汇总 orders、paidMinor、refundedMinor、deliveries。多次回调可能对应同一订单。
 - mismatch.paidMissingLocally / refundedMissingLocally 列出本地缺失或无法定位的交易。localMissingInCreem 是仅在本地找到的订单 checkout ID。missingEvents、orphanEvents 分别标记缺事件的订单和缺订单的事件。paymentDifferences 对比订单号、币种与实付，refundDifferences 对比币种、订单及平台退款额、退款明细合计与订单累计退款。duplicatePayments 标记同一 checkout 多次支付。webhookMissing 和 secretMismatch 分别标记缺有效订阅和已确认的密钥差异，未知状态同时看 errors 与 secretMatches。
@@ -27,4 +27,4 @@
 
 ## 边界
 
-按店铺全量分页，不按商品筛选。其他商品可能需要人工排除。每个列表最多 500 页，每页请求 50 条，超过上限、平台限流或权限不足需调查。多次读取不是同一快照，刚付款时可稍后复核。两侧都无记录的历史交易无法发现。字段参考 [Creem SDK](https://www.npmjs.com/package/creem/v/2.6.0)，未用真实交易响应验证。脚本不重放、不修复、不创建订单，也不推算费率或已结算金额。
+按店铺全量分页，不按商品筛选。其他商品可能需要人工排除。每个列表最多 500 页，每页请求 50 条，当前页、总页数、总记录数缺失，或分页信息冲突时报告不完整。Creem 单次请求限时 15 秒，对账整体限时 45 秒，超时返回错误，不可据此判断零成交。多次读取不是同一快照，刚付款时可稍后复核。两侧都无记录的历史交易无法发现。字段参考 [Creem SDK](https://www.npmjs.com/package/creem/v/2.6.0)，未用真实交易响应验证。脚本不重放、不修复、不创建订单，也不推算费率或已结算金额。

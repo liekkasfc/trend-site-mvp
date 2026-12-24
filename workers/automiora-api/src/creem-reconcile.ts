@@ -28,15 +28,16 @@ function timestamp(value: unknown) {
   return Number.isFinite(date.getTime()) ? date.toISOString() : null
 }
 
-function creemClient(mode: Mode, key: string | undefined, errors: string[]) {
+function creemClient(mode: Mode, key: string | undefined, errors: string[], signal: AbortSignal) {
   async function get(path: string, name: string) {
+    if (signal.aborted) return null
     if (!key) {
       errors.push('Missing Creem API key')
       return null
     }
     try {
       const response = await fetch((mode === 'prod' ? CREEM_LIVE_API : CREEM_TEST_API) + '/v1/' + path, {
-        headers: { 'x-api-key': key }, redirect: 'error', signal: AbortSignal.timeout(15000),
+        headers: { 'x-api-key': key }, redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
       })
       if (response.ok) return await response.json()
       errors.push(name + ' HTTP ' + response.status)
@@ -48,27 +49,37 @@ function creemClient(mode: Mode, key: string | undefined, errors: string[]) {
 
   async function list(path: string) {
     const rows: Row[] = []
-    for (let page = 1; page <= 500; page++) {
-      const raw = await get(path + '?page_number=' + page + '&page_size=50', path)
-      const body = record(raw)
-      const items = Array.isArray(raw) ? raw : body.items ?? body.data ?? body[path.split('/')[0]]
-      if (!Array.isArray(items)) break
-      rows.push(...items.map(record))
+    const limit = 500
+    let expectedPages: number | undefined
+    let expectedTotal: number | undefined
+    for (let page = 1; page <= limit; page++) {
+      const body = record(await get(path + '?page_number=' + page + '&page_size=50', path))
+      const items = body.items ?? body.data ?? body[path.split('/')[0]]
       const p = record(body.pagination ?? body)
+      const current = [p.current_page, p.currentPage, p.page_number, p.pageNumber].filter(v => v !== undefined)
+      if (!current.length || current.some(v => minor(v) !== page)) break
       const pages = minor(p.total_pages ?? p.totalPages)
-      const next = p.next_page === undefined ? p.nextPage : p.next_page
       const total = minor(p.total_records ?? p.totalRecords)
-      let last = items.length < 50
-      if (total !== null) last = rows.length >= total
-      if (next !== undefined) last = next === null
-      if (pages !== null) last = page >= pages
+      const next = p.next_page === undefined ? p.nextPage : p.next_page
+      const prev = p.prev_page === undefined ? p.prevPage : p.prev_page
+      if (!Array.isArray(items) || pages === null || total === null ||
+          pages > limit || page > Math.max(1, pages) || items.length > 50 ||
+          (pages === 0 && total !== 0) || (total === 0 && pages > 1)) break
+      expectedPages ??= pages
+      expectedTotal ??= total
+      const last = page >= pages
+      if (pages !== expectedPages || total !== expectedTotal ||
+          (next !== undefined && (last ? next !== null : minor(next) !== page + 1)) ||
+          (prev !== undefined && (page === 1 ? prev !== null : minor(prev) !== page - 1)) ||
+          (!items.length && total > 0)) break
+      rows.push(...items.map(record))
       if (last) {
-        if (total !== null && rows.length !== total) break
+        if (rows.length !== total) break
         return rows
       }
-      if (!items.length) break
+      if (rows.length >= total) break
     }
-    errors.push(path + ' incomplete list')
+    errors.push(path + ' missing or inconsistent pagination, incomplete list')
     return null
   }
   return { get, list }
@@ -81,24 +92,40 @@ async function digest(secret: string) {
 async function inspectHooks(client: ReturnType<typeof creemClient>, targetUrl: string, expected: string | undefined, errors: string[]) {
   const rows = await client.list('webhooks')
   const endpoints = []
-  const path = new URL(targetUrl).pathname
+  const target = new URL(targetUrl)
   for (const hook of rows ?? []) {
     let url: URL
-    try { url = new URL(String(hook.url)) } catch { continue }
-    if (url.username || url.password || url.protocol !== 'https:' || !url.pathname.replace(/\/+$/, '').endsWith(path)) continue
+    try {
+      if (typeof hook.url !== 'string') throw new Error()
+      url = new URL(hook.url)
+    } catch {
+      errors.push('Invalid webhook URL')
+      continue
+    }
+    const methods = [hook.method, hook.http_method, hook.httpMethod].filter(m => m !== undefined)
+    const method = methods.length && methods.every(m => m === methods[0]) ? methods[0] : undefined
+    const addressMatches = !url.username && !url.password && url.origin === target.origin && url.pathname === target.pathname
+    const exact = addressMatches && method === 'POST'
     const events = Array.isArray(hook.events) ? hook.events.filter((e): e is string => typeof e === 'string' && /^[\w.*-]+$/.test(e)) : []
-    const status = id(hook.status)
-    const active = (!hook.status || ['active', 'enabled'].includes(status ?? '')) &&
-      (hook.delivery_mode ?? hook.deliveryMode ?? 'http') === 'http' && hook.enabled !== false
-    const subscribed = Array.isArray(hook.events) && (!hook.events.length || events.includes('checkout.completed') || events.includes('*'))
-    // Never echo userinfo, query strings, fragments or arbitrary path prefixes.
-    const exact = url.origin + url.pathname.replace(/\/+$/, '') === targetUrl
+    const validEvents = Array.isArray(hook.events) && events.length === hook.events.length
+    const status = typeof hook.status === 'string' && ['enabled', 'active', 'disabled', 'inactive'].includes(hook.status)
+      ? hook.status : 'unknown'
+    const delivery = hook.delivery_mode ?? hook.deliveryMode ?? 'http'
+    const active = (status === 'active' || status === 'enabled') && delivery === 'http' &&
+      (hook.enabled === undefined || hook.enabled === true)
+    const subscribed = validEvents && (!events.length || events.includes('checkout.completed') || events.includes('*'))
     const endpoint = {
-      id: id(hook.id), url: url.origin + (exact ? '' : '/…') + path, events, status,
-      exact, eligible: active && subscribed, secretMatches: null as boolean | null, secretFingerprint: null as string | null,
+      id: typeof hook.id === 'string' ? id(hook.id) : null, url: addressMatches ? targetUrl : null, events, status,
+      exact, eligible: exact && active && subscribed, secretMatches: null as boolean | null, secretFingerprint: null as string | null,
     }
     endpoints.push(endpoint)
+    if (addressMatches && typeof method !== 'string') errors.push('Missing or invalid webhook method')
+    if (!exact) continue
+    if (status === 'unknown') errors.push('Unknown webhook status')
+    if (!validEvents || typeof delivery !== 'string' || (hook.enabled !== undefined && typeof hook.enabled !== 'boolean'))
+      errors.push('Invalid webhook configuration')
     if (!endpoint.id) { errors.push('Invalid webhook ID'); continue }
+    if (!endpoint.eligible) continue
     const secret = record(await client.get('webhooks/' + endpoint.id + '/secret', 'webhook secret')).secret
     if (typeof secret !== 'string' || !secret) { errors.push('Webhook secret unavailable'); continue }
     const hash = await digest(secret)
@@ -110,8 +137,7 @@ async function inspectHooks(client: ReturnType<typeof creemClient>, targetUrl: s
     endpoint.secretMatches = difference === 0
   }
   const eligible = endpoints.filter(e => e.eligible)
-  const selected = eligible.find(e => e.exact && e.secretMatches) ?? eligible.find(e => e.secretMatches) ?? eligible[0] ?? endpoints[0]
-  if (eligible.length && !eligible.some(e => e.exact)) errors.push('Only suffix matches found, verify webhook host and path')
+  const selected = eligible.find(e => e.secretMatches) ?? eligible[0]
   if (rows && !eligible.length) errors.push('No enabled checkout.completed webhook at target')
   if (eligible.some(e => e.secretMatches === false)) errors.push('Webhook secret mismatch')
   return {
@@ -120,8 +146,9 @@ async function inspectHooks(client: ReturnType<typeof creemClient>, targetUrl: s
   }
 }
 
-async function ledger(db: D1Database, prefix: string) {
+async function ledger(db: D1Database, prefix: string, signal: AbortSignal) {
   async function read<T>(sql: string) {
+    if (signal.aborted) throw new Error('Reconciliation timed out')
     const result = await db.prepare(sql).all<T>()
     if ((result.success !== undefined && !result.success) || !Array.isArray(result.results)) throw new Error('D1 read failed')
     return result.results
@@ -151,7 +178,12 @@ function transactions(rows: Row[], orders: Order[], mode: Mode, errors: string[]
   for (const [index, row] of rows.entries()) {
     const label = 'Transaction ' + (index + 1)
     if (row.mode && row.mode !== mode) { errors.push(label + ' mode mismatch'); continue }
-    const status = String(row.status ?? row.payment_status ?? row.state).toLowerCase()
+    const rawStatus = row.status ?? row.payment_status ?? row.state
+    if (typeof rawStatus !== 'string' || (row.type !== undefined && typeof row.type !== 'string')) {
+      errors.push(label + ' invalid status or type')
+      continue
+    }
+    const status = rawStatus.toLowerCase()
     if (['pending', 'declined', 'canceled', 'cancelled', 'void', 'uncollectible', 'failed'].includes(status)) continue
     const refundOnly = row.type === 'refund'
     const partial = ['partialrefund', 'partial_refund', 'partially_refunded'].includes(status)
@@ -221,14 +253,32 @@ function compare(local: Awaited<ReturnType<typeof ledger>>, remote: ReturnType<t
 }
 
 async function reconcile(mode: Mode, db: D1Database, key?: string, secret?: string) {
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<Response>(resolve => {
+    timer = setTimeout(() => {
+      controller.abort()
+      resolve(Response.json({
+        ok: false, mode, checkedAt: new Date().toISOString(), errors: ['Reconciliation timed out'],
+      }, { headers: { 'Cache-Control': 'no-store' } }))
+    }, 45000)
+  })
+  try {
+    return await Promise.race([collect(mode, db, controller.signal, key, secret), timeout])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function collect(mode: Mode, db: D1Database, signal: AbortSignal, key?: string, secret?: string) {
   const errors: string[] = []
   const live = mode === 'prod'
   const target = live ? 'https://api.automiora.com/v1/creem-live/webhook' : 'https://creem-test-api.automiora.com/v1/creem-test/webhook'
-  const client = creemClient(mode, key, errors)
+  const client = creemClient(mode, key, errors, signal)
   const [webhook, rows, local] = await Promise.all([
     inspectHooks(client, target, secret, errors),
     client.list('transactions/search'),
-    ledger(db, live ? 'creem_live' : 'creem_test').catch(() => { errors.push('D1 unavailable'); return null }),
+    ledger(db, live ? 'creem_live' : 'creem_test', signal).catch(() => { errors.push('D1 unavailable'); return null }),
   ])
   const creem = rows && transactions(rows, local?.orders ?? [], mode, errors)
   const differences = local && creem && compare(local, creem)

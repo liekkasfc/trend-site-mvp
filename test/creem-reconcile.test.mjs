@@ -1,21 +1,21 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { randomUUID } from 'node:crypto'
+import { creemLiveReconcile } from '../workers/automiora-api/src/creem-reconcile.ts'
 import worker from '../workers/automiora-api/src/index.ts'
 
-const url = 'https://API.automiora.com/v1/creem-live/webhook/'
-const hook = { id: 'wh_one', url, events: ['checkout.completed'], status: 'enabled' }
+const url = 'https://API.automiora.com/v1/creem-live/webhook'
+const hook = { id: 'wh_one', method: 'POST', url, events: ['checkout.completed'], status: 'enabled' }
 const paid = { order: 'ord_one', checkout_id: 'ch_one', currency: 'USD', amount: 990, status: 'paid', created_at: 1700000000 }
 const order = { checkout_id: 'ch_one', order_id: 'ord_one', currency: 'USD', paid_minor: 990, refunded_minor: 0, delivery_count: 1 }
 const events = [{ object_id: 'ch_one' }]
 
 async function check(t, { sandbox = false, hooks = [hook], payments = [], orders = [], refunds = [], callbacks = [],
-  mismatch = false, failure = false, noSecret = false } = {}) {
+  mismatch = false, failure = false, noSecret = false, pagination = p => p, calls = [] } = {}) {
   const secret = randomUUID()
   const key = randomUUID()
   const token = randomUUID()
   const prefix = sandbox ? 'CREEM_TEST_' : 'CREEM_LIVE_'
-  const calls = []
   const env = {
     OPS_API_TOKEN: token, [prefix + 'API_KEY']: key,
     [prefix + 'WEBHOOK_SECRET']: noSecret ? undefined : mismatch ? randomUUID() : secret,
@@ -34,10 +34,15 @@ async function check(t, { sandbox = false, hooks = [hook], payments = [], orders
     if (failure) return new Response(secret, { status: 403 })
     const page = Number(u.searchParams.get('page_number'))
     const items = u.pathname === '/v1/webhooks' ? hooks : payments
-    return Response.json({ items: items.slice(page - 1, page), pagination: { total_pages: items.length, total_records: items.length } })
+    return Response.json({ items: items.slice(page - 1, page), pagination: pagination({ current_page: page, total_pages: items.length, total_records: items.length, next_page: page < items.length ? page + 1 : null }) })
   })
   const path = 'https://api.automiora.com/v1/ops/creem-' + (sandbox ? 'test' : 'live') + '/reconcile'
   assert.equal((await worker.fetch(new Request(path), env)).status, 401)
+  const headers = { authorization: 'Bearer ' + token }
+  assert.equal((await worker.fetch(new Request(path, { headers: { authorization: 'Bearer wrong' } }), env)).status, 401)
+  assert.equal((await worker.fetch(new Request(path, { headers }), {})).status, 503)
+  for (const method of ['HEAD', 'POST']) assert.equal((await worker.fetch(new Request(path, { method, headers }), env)).status, 404)
+  assert.equal((await worker.fetch(new Request(path + '/', { headers }), env)).status, 404)
   assert.deepEqual(calls, [])
   const response = await worker.fetch(new Request(path, { headers: { authorization: 'Bearer ' + token } }), env)
   assert.equal(response.status, 200)
@@ -119,4 +124,84 @@ test('API failure does not imply zero payments', async t => {
   assert.equal(r.ok, false)
   assert.equal(r.creem, null)
   assert.equal(r.webhook.registered, null)
+})
+
+for (const [name, fields] of [
+  ['other base', { url: 'https://creem-test-api.automiora.com/v1/creem-live/webhook' }],
+  ['other path', { url: url.replace('live', 'test') }],
+  ['trailing slash', { url: url + '/' }],
+  ['wrong scheme', { url: url.replace('https:', 'http:') }],
+  ['wrong port', { url: url.replace('.com/', '.com:8443/') }],
+  ['host prefix', { url: 'https://evil-automiora.com/v1/creem-live/webhook' }],
+  ['host suffix', { url: 'https://automiora.com.evil.test/v1/creem-live/webhook' }],
+  ['wrong method', { method: 'GET' }],
+  ['missing method', { method: undefined }],
+]) {
+  test('reject ' + name + ' without secret read', async t => {
+    const calls = []
+    const r = await check(t, { hooks: [{ ...hook, ...fields }], calls })
+    assert.equal(calls.filter(c => c.endsWith('/secret')).length, 0)
+    assert.equal(r.webhook.endpoints[0].exact, false)
+    assert.equal(r.webhook.registered, false)
+    assert.equal(r.mismatch.webhookMissing, true)
+    assert.equal(r.ok, false)
+  })
+}
+
+test('exact POST checks only matching secret', async t => {
+  const calls = []
+  const r = await check(t, { calls, hooks: [{ ...hook, url: url + '/' }, hook] })
+  assert.equal(calls.filter(c => c.endsWith('/secret')).length, 1)
+  assert.equal(r.webhook.endpoints[1].exact, true)
+  assert.equal(r.webhook.secretMatches, true)
+  assert.equal(r.ok, true)
+})
+
+test('missing status is unknown', async t => {
+  const r = await check(t, { hooks: [{ ...hook, status: undefined }] })
+  assert.equal(r.webhook.endpoints[0].status, 'unknown')
+  assert.equal(r.ok, false)
+})
+
+for (const [name, pagination] of [
+  ['missing metadata', () => undefined],
+  ['wrong current page', p => ({ ...p, current_page: 2 })],
+  ['conflicting next page', p => ({ ...p, next_page: 2 })],
+  ['changing totals', p => p.current_page === 2 ? { ...p, total_records: 3 } : p],
+  ['page limit', p => ({ ...p, total_pages: 501 })],
+]) {
+  test('fail closed on ' + name, async t => {
+    const r = await check(t, { pagination, payments: [{ status: 'pending' }, { status: 'pending' }] })
+    assert.equal(r.ok, false)
+    assert.equal(r.creem, null)
+    assert.ok(r.errors.some(e => e.includes('pagination')))
+  })
+}
+
+test('malformed rows preserve later records', async t => {
+  const invalid = { toString: null }
+  const r = await check(t, { hooks: [{ url: invalid }, hook], payments: [{ status: invalid }, paid] })
+  assert.equal(r.webhook.registered, true)
+  assert.equal(r.creem.paidCount, 1)
+  assert.ok(r.errors.some(e => e.includes('webhook')))
+  assert.ok(r.errors.some(e => e.includes('Transaction')))
+})
+
+test('overall deadline aborts outstanding requests', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const signals = []
+  t.mock.method(globalThis, 'fetch', async (_, options) => {
+    signals.push(options.signal)
+    return new Promise(() => {})
+  })
+  const response = creemLiveReconcile({
+    CREEM_LIVE_API_KEY: randomUUID(),
+    DB: { prepare: () => ({ all: async () => ({ results: [] }) }) },
+  })
+  assert.equal(signals.length, 2)
+  t.mock.timers.tick(45000)
+  const report = await (await response).json()
+  assert.equal(report.ok, false)
+  assert.deepEqual(report.errors, ['Reconciliation timed out'])
+  assert.ok(signals.every(signal => signal.aborted))
 })
