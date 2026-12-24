@@ -1,3 +1,4 @@
+import { creemLiveReconcile, creemTestReconcile } from './creem-reconcile.ts'
 import { createCreemTestCheckout, handleCreemTestWebhook, deliverCreemTestAsset, creemTestSummary, creemTestSuccess } from './creem-test.ts'
 import { createCreemLiveCheckout, handleCreemLiveWebhook, deliverCreemLiveAsset, creemLiveSummary, creemLiveSuccess } from './creem-live.ts'
 
@@ -121,6 +122,14 @@ export default {
 
     if (request.method === 'POST' && url.pathname === '/v1/consult-requests') {
       return withCors(request, env, await handleConsultRequest(request, env))
+    }
+
+    if (request.method === 'GET' && url.pathname === '/v1/ops/creem-live/reconcile') {
+      return withCors(request, env, await creemLiveReconcile(env))
+    }
+
+    if (request.method === 'GET' && url.pathname === '/v1/ops/creem-test/reconcile') {
+      return withCors(request, env, await creemTestReconcile(env))
     }
 
     if (request.method === 'POST' && url.pathname === '/v1/ops/creem-test/checkouts') {
