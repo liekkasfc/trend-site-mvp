@@ -5,7 +5,10 @@ import { creemLiveReconcile } from '../workers/automiora-api/src/creem-reconcile
 import worker from '../workers/automiora-api/src/index.ts'
 
 const url = 'https://API.automiora.com/v1/creem-live/webhook'
-const hook = { id: 'wh_one', method: 'POST', url, events: ['checkout.completed'], status: 'enabled' }
+const hook = {
+  id: 'wh_one', mode: 'prod', object: 'webhook', store_id: 'store_mock', name: 'Production billing events',
+  url, delivery_mode: 'http', status: 'enabled', events: ['checkout.completed'],
+}
 const paid = { order: 'ord_one', checkout_id: 'ch_one', currency: 'USD', amount: 990, status: 'paid', created_at: 1700000000 }
 const order = { checkout_id: 'ch_one', order_id: 'ord_one', currency: 'USD', paid_minor: 990, refunded_minor: 0, delivery_count: 1 }
 const events = [{ object_id: 'ch_one' }]
@@ -34,7 +37,7 @@ async function check(t, { sandbox = false, hooks = [hook], payments = [], orders
     if (failure) return new Response(secret, { status: 403 })
     const page = Number(u.searchParams.get('page_number'))
     const items = u.pathname === '/v1/webhooks' ? hooks : payments
-    return Response.json({ items: items.slice(page - 1, page), pagination: pagination({ current_page: page, total_pages: items.length, total_records: items.length, next_page: page < items.length ? page + 1 : null }) })
+    return Response.json({ items: items.slice(page - 1, page), pagination: pagination({ current_page: page, total_pages: items.length, total_records: items.length, next_page: page < items.length ? page + 1 : null, prev_page: page > 1 ? page - 1 : null }) })
   })
   const path = 'https://api.automiora.com/v1/ops/creem-' + (sandbox ? 'test' : 'live') + '/reconcile'
   assert.equal((await worker.fetch(new Request(path), env)).status, 401)
@@ -95,7 +98,7 @@ test('second page paid order absent locally is reported without customer data', 
 })
 
 test('sandbox resolves order-only transactions and aggregates partial refunds', async t => {
-  const r = await check(t, { sandbox: true, hooks: [{ ...hook, events: [], url: 'https://creem-test-api.automiora.com/v1/creem-test/webhook' }],
+  const r = await check(t, { sandbox: true, hooks: [{ ...hook, mode: 'test', url: 'https://creem-test-api.automiora.com/v1/creem-test/webhook' }],
     payments: [{ ...paid, checkout_id: undefined, status: 'partialRefund', amount_paid: 1089, refunded_amount: 100 }],
     orders: [{ ...order, paid_minor: 1089, refunded_minor: 100 }], callbacks: events,
     refunds: [40, 60].map(amount_minor => ({ checkout_id: 'ch_one', currency: 'USD', amount_minor })) })
@@ -134,8 +137,8 @@ for (const [name, fields] of [
   ['wrong port', { url: url.replace('.com/', '.com:8443/') }],
   ['host prefix', { url: 'https://evil-automiora.com/v1/creem-live/webhook' }],
   ['host suffix', { url: 'https://automiora.com.evil.test/v1/creem-live/webhook' }],
-  ['wrong method', { method: 'GET' }],
-  ['missing method', { method: undefined }],
+  ['CLI delivery', { delivery_mode: 'cli' }],
+  ['missing delivery mode', { delivery_mode: undefined, method: 'POST' }],
 ]) {
   test('reject ' + name + ' without secret read', async t => {
     const calls = []
@@ -148,7 +151,7 @@ for (const [name, fields] of [
   })
 }
 
-test('exact POST checks only matching secret', async t => {
+test('HTTP delivery without method checks only matching secret', async t => {
   const calls = []
   const r = await check(t, { calls, hooks: [{ ...hook, url: url + '/' }, hook] })
   assert.equal(calls.filter(c => c.endsWith('/secret')).length, 1)
@@ -157,14 +160,45 @@ test('exact POST checks only matching secret', async t => {
   assert.equal(r.ok, true)
 })
 
-test('missing status is unknown', async t => {
-  const r = await check(t, { hooks: [{ ...hook, status: undefined }] })
-  assert.equal(r.webhook.endpoints[0].status, 'unknown')
-  assert.equal(r.ok, false)
+for (const [name, fields, status] of [
+  ['missing status', { status: undefined }, 'unknown'],
+  ['nonstandard status', { status: 'active' }, 'unknown'],
+  ['disabled', { status: 'disabled' }, 'disabled'],
+  ['refund only', { events: ['refund.created'] }, 'enabled'],
+  ['no explicit checkout event', { events: [] }, 'enabled'],
+]) {
+  test(name + ' cannot establish registration or read secrets', async t => {
+    const calls = []
+    const r = await check(t, { hooks: [{ ...hook, ...fields }], calls })
+    assert.equal(r.webhook.endpoints[0].status, status)
+    assert.equal(r.webhook.registered, false)
+    assert.equal(r.mismatch.webhookMissing, true)
+    assert.equal(r.ok, false)
+    assert.equal(calls.filter(c => c.endsWith('/secret')).length, 0)
+  })
+}
+
+test('ignore list secret and use only dedicated secret response', async t => {
+  const calls = []
+  const decoy = randomUUID()
+  const r = await check(t, { hooks: [{ ...hook, secret: decoy }], calls })
+  assert.ok(!JSON.stringify(r).includes(decoy))
+  assert.equal(calls.filter(c => c.endsWith('/secret')).length, 1)
+  assert.equal(r.webhook.secretMatches, true)
+  assert.equal(r.ok, true)
+})
+
+test('unexpected method warns without overriding HTTP delivery', async t => {
+  const r = await check(t, { hooks: [{ ...hook, method: 'GET' }] })
+  assert.equal(r.webhook.registered, true)
+  assert.equal(r.webhook.secretMatches, true)
+  assert.ok(r.webhook.warnings.length)
 })
 
 for (const [name, pagination] of [
   ['missing metadata', () => undefined],
+  ['missing total_pages', p => ({ ...p, total_pages: undefined })],
+  ['conflicting prev_page', p => ({ ...p, prev_page: 3 })],
   ['wrong current page', p => ({ ...p, current_page: 2 })],
   ['conflicting next page', p => ({ ...p, next_page: 2 })],
   ['changing totals', p => p.current_page === 2 ? { ...p, total_records: 3 } : p],

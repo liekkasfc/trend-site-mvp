@@ -55,13 +55,12 @@ function creemClient(mode: Mode, key: string | undefined, errors: string[], sign
     for (let page = 1; page <= limit; page++) {
       const body = record(await get(path + '?page_number=' + page + '&page_size=50', path))
       const items = body.items ?? body.data ?? body[path.split('/')[0]]
-      const p = record(body.pagination ?? body)
-      const current = [p.current_page, p.currentPage, p.page_number, p.pageNumber].filter(v => v !== undefined)
-      if (!current.length || current.some(v => minor(v) !== page)) break
-      const pages = minor(p.total_pages ?? p.totalPages)
-      const total = minor(p.total_records ?? p.totalRecords)
-      const next = p.next_page === undefined ? p.nextPage : p.next_page
-      const prev = p.prev_page === undefined ? p.prevPage : p.prev_page
+      const p = record(body.pagination)
+      if (minor(p.current_page) !== page) break
+      const pages = minor(p.total_pages)
+      const total = minor(p.total_records)
+      const next = p.next_page
+      const prev = p.prev_page
       if (!Array.isArray(items) || pages === null || total === null ||
           pages > limit || page > Math.max(1, pages) || items.length > 50 ||
           (pages === 0 && total !== 0) || (total === 0 && pages > 1)) break
@@ -92,6 +91,7 @@ async function digest(secret: string) {
 async function inspectHooks(client: ReturnType<typeof creemClient>, targetUrl: string, expected: string | undefined, errors: string[]) {
   const rows = await client.list('webhooks')
   const endpoints = []
+  const warnings: string[] = []
   const target = new URL(targetUrl)
   for (const hook of rows ?? []) {
     let url: URL
@@ -102,28 +102,24 @@ async function inspectHooks(client: ReturnType<typeof creemClient>, targetUrl: s
       errors.push('Invalid webhook URL')
       continue
     }
-    const methods = [hook.method, hook.http_method, hook.httpMethod].filter(m => m !== undefined)
-    const method = methods.length && methods.every(m => m === methods[0]) ? methods[0] : undefined
+    // Creem POSTs HTTP deliveries. WebhookEntity does not require a method field.
     const addressMatches = !url.username && !url.password && url.origin === target.origin && url.pathname === target.pathname
-    const exact = addressMatches && method === 'POST'
+    const exact = addressMatches && hook.delivery_mode === 'http'
     const events = Array.isArray(hook.events) ? hook.events.filter((e): e is string => typeof e === 'string' && /^[\w.*-]+$/.test(e)) : []
     const validEvents = Array.isArray(hook.events) && events.length === hook.events.length
-    const status = typeof hook.status === 'string' && ['enabled', 'active', 'disabled', 'inactive'].includes(hook.status)
-      ? hook.status : 'unknown'
-    const delivery = hook.delivery_mode ?? hook.deliveryMode ?? 'http'
-    const active = (status === 'active' || status === 'enabled') && delivery === 'http' &&
-      (hook.enabled === undefined || hook.enabled === true)
-    const subscribed = validEvents && (!events.length || events.includes('checkout.completed') || events.includes('*'))
+    const status = hook.status === 'enabled' || hook.status === 'disabled' ? hook.status : 'unknown'
+    const subscribed = validEvents && events.includes('checkout.completed')
     const endpoint = {
       id: typeof hook.id === 'string' ? id(hook.id) : null, url: addressMatches ? targetUrl : null, events, status,
-      exact, eligible: exact && active && subscribed, secretMatches: null as boolean | null, secretFingerprint: null as string | null,
+      exact, eligible: exact && status === 'enabled' && subscribed, secretMatches: null as boolean | null, secretFingerprint: null as string | null,
     }
     endpoints.push(endpoint)
-    if (addressMatches && typeof method !== 'string') errors.push('Missing or invalid webhook method')
+    if (addressMatches && hook.delivery_mode !== 'http' && hook.delivery_mode !== 'cli')
+      errors.push('Unknown webhook delivery mode')
     if (!exact) continue
+    if (hook.method !== undefined && hook.method !== 'POST') warnings.push('Unexpected method for HTTP webhook')
     if (status === 'unknown') errors.push('Unknown webhook status')
-    if (!validEvents || typeof delivery !== 'string' || (hook.enabled !== undefined && typeof hook.enabled !== 'boolean'))
-      errors.push('Invalid webhook configuration')
+    if (!validEvents) errors.push('Invalid webhook events')
     if (!endpoint.id) { errors.push('Invalid webhook ID'); continue }
     if (!endpoint.eligible) continue
     const secret = record(await client.get('webhooks/' + endpoint.id + '/secret', 'webhook secret')).secret
@@ -142,7 +138,7 @@ async function inspectHooks(client: ReturnType<typeof creemClient>, targetUrl: s
   if (eligible.some(e => e.secretMatches === false)) errors.push('Webhook secret mismatch')
   return {
     registered: rows ? !!eligible.length : null, targetUrl, targetEvents: selected?.events ?? [],
-    secretMatches: selected?.secretMatches ?? null, secretFingerprint: selected?.secretFingerprint ?? null, endpoints,
+    secretMatches: selected?.secretMatches ?? null, secretFingerprint: selected?.secretFingerprint ?? null, endpoints, warnings,
   }
 }
 

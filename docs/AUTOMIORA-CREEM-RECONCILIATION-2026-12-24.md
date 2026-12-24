@@ -7,14 +7,14 @@
 使用 Node 22.22 或更新版本，在仓库根目录执行。凭据只通过本地环境、被忽略的 .env 或仓库外文件提供。切勿把密钥写进命令、报告或 Git。
 
 1. 主人合并并部署相应 Worker 后，配置 OPS_API_TOKEN，执行 `node scripts/verify-creem-reconciliation.mjs --mode prod`。也可传 `--token-file <path>` 指向只含 Bearer 值的文件。生产 GET https://api.automiora.com/v1/ops/creem-live/reconcile 和沙箱 GET https://creem-test-api.automiora.com/v1/ops/creem-test/reconcile 共用既有 ops 门禁。配置 token 后匿名 401，授权后 200，结果禁止缓存。未部署时 404 不代表零成交。
-2. 无需部署。在本机用权限 0600、本人所有的普通文件保存对应环境的 Creem API key，配置 CLOUDFLARE_ACCOUNT_ID 与 CLOUDFLARE_API_TOKEN，执行 `node scripts/verify-creem-reconciliation.mjs --creem-key-file ~/.config/automiora/creem-live.key`。脚本直读 Creem 与对应 D1，Cloudflare query 接口使用 POST，仅传 SELECT。可立即核对注册与漏单。**单凭 API key 无法读取 Worker 已保存的 secret**。如有部署时使用的本地副本，可通过 CREEM_LIVE_WEBHOOK_SECRET 或 CREEM_TEST_WEBHOOK_SECRET 比较，否则 secretMatches 为 null，退出 1。只有路径一能直接验证当前运行中的 Worker 配置。
+2. 无需部署。在本机用权限 0600、本人所有的普通文件保存对应环境的 Creem API key，配置 CLOUDFLARE_ACCOUNT_ID 与 CLOUDFLARE_API_TOKEN，执行 `node scripts/verify-creem-reconciliation.mjs --creem-key-file ~/.config/automiora/creem-live.key`。脚本直读 Creem 与对应 D1，Cloudflare query 接口使用 POST，仅传 SELECT。可立即核对注册与漏单。**单凭 API key 无法读取 Worker 已保存的 secret**。如有部署时使用的本地副本，可通过 CREEM_LIVE_WEBHOOK_SECRET 或 CREEM_TEST_WEBHOOK_SECRET 比较，否则 secretMatches 为 null，退出 1。本地副本不能证明 Worker 当前配置，只有路径一能直接验证。
 
 默认 prod，沙箱用 `--mode test` 和独立凭据。stdout 输出 JSON，默认不写盘。`--json <新文件>` 以 0600 独占创建，拒绝覆盖。退出 0 表示一致且订阅、密钥通过，1 表示异常、无法核验或保存失败。文件保存失败另见 stderr。可由每日运营任务定时执行，退出 1 时先看 errors，优先处理 paidMissingLocally，避免把读取失败记为零成交。
 
 ## 读报告
 
 - ok 是总判定，mode 是环境，checkedAt 为 UTC 完成时间。errors 列出字段缺失、读取失败和差异名称。HTTP 错误只给状态，不回显响应正文。上游不可用时对应数据为 null，无法比较的差异项省略。
-- webhook.targetUrl 为预期回调地址。endpoints 列出端点的 id、脱敏 url（地址不符时为 null）、events、status、exact（严格命中）、eligible（可接收 checkout.completed 的 HTTP 订阅）、secretMatches 与 secretFingerprint。registered 表示有符合订阅条件的端点。webhook 是否指向我们，必须 origin + pathname + method 严格相等才算命中，只有命中且订阅有效后才读取并比对 secret。生产与沙箱各自匹配指定基址、路径及 POST，尾斜杠不同也不匹配。若平台未提供 method，无法确认 POST，按未核验报警。status 缺失时标记 unknown，不推定启用。targetEvents、secretMatches 和 secretFingerprint 取优先匹配项。指纹为 Creem 端 secret 的 SHA-256 前 8 位十六进制，仅供识别，比较使用完整摘要。按 [Creem Webhooks 文档](https://docs.creem.io/code/webhooks)，空事件数组表示全部订阅。refund.created 建议订阅，缺少它不单独判失败。
+- webhook.targetUrl 为预期回调地址。endpoints 列出端点的 id、脱敏 url（地址不符时为 null）、events、status、exact（严格命中）、eligible（可接收 checkout.completed 的 HTTP 订阅）、secretMatches 与 secretFingerprint。registered 表示有符合订阅条件的端点。命中口径为 origin + pathname 全等且 `delivery_mode === 'http'`。Creem 对 HTTP 投递使用 POST，[GET /v1/webhooks 的响应模型](https://docs.creem.io/api-reference/endpoint/list-webhooks)没有 `method` 字段。若额外出现非 POST 的 method，仅记入 webhook.warnings。CLI、缺失投递模式、其他主机或不同尾斜杠均不命中。只有命中、status 为 enabled 且事件显式包含 checkout.completed 时，才向专用 secret 端点读取并比对密钥。忽略列表内的 secret。缺失或异常 status 标为 unknown。targetEvents、secretMatches 和 secretFingerprint 取优先匹配项。指纹为 Creem 端 secret 的 SHA-256 前 8 位十六进制，仅供识别，比较使用完整摘要。按 [Creem Webhooks 文档](https://docs.creem.io/code/webhooks)，空事件数组表示全部订阅。本核验按显式订阅要求将其标为未通过，需人工确认。refund.created 建议订阅，缺少它不单独判失败。
 - creem.paidCount / refundedCount 统计 paid / refunded 列表。checkoutId 优先取平台值，也可经 orderId 反查 D1。currency 取交易币种，paidMinor / refundedMinor 为最小单位整数，USD 990 表示 9.90 美元。createdAt 是交易时间，未必是退款时间。已退款支付保留原付款，并按累计退款额进入退款列表。缺失字段返回 null 并报警，未知状态不计为成功。
 - d1.orders、refunds、events、deliveries 分别是订单行数、退款行数、checkout.completed 事件行数和交付次数。ordersByCurrency 按 currency 汇总 orders、paidMinor、refundedMinor、deliveries。多次回调可能对应同一订单。
 - mismatch.paidMissingLocally / refundedMissingLocally 列出本地缺失或无法定位的交易。localMissingInCreem 是仅在本地找到的订单 checkout ID。missingEvents、orphanEvents 分别标记缺事件的订单和缺订单的事件。paymentDifferences 对比订单号、币种与实付，refundDifferences 对比币种、订单及平台退款额、退款明细合计与订单累计退款。duplicatePayments 标记同一 checkout 多次支付。webhookMissing 和 secretMismatch 分别标记缺有效订阅和已确认的密钥差异，未知状态同时看 errors 与 secretMatches。
@@ -27,4 +27,4 @@
 
 ## 边界
 
-按店铺全量分页，不按商品筛选。其他商品可能需要人工排除。每个列表最多 500 页，每页请求 50 条，当前页、总页数、总记录数缺失，或分页信息冲突时报告不完整。Creem 单次请求限时 15 秒，对账整体限时 45 秒，超时返回错误，不可据此判断零成交。多次读取不是同一快照，刚付款时可稍后复核。两侧都无记录的历史交易无法发现。字段参考 [Creem SDK](https://www.npmjs.com/package/creem/v/2.6.0)，未用真实交易响应验证。脚本不重放、不修复、不创建订单，也不推算费率或已结算金额。
+按店铺全量分页，不按商品筛选。其他商品可能需要人工排除。每个列表最多 500 页，每页请求 50 条，当前页、总页数、总记录数缺失，或分页信息冲突时报告不完整。Creem 单次请求限时 15 秒，对账整体限时 45 秒，超时返回错误，不可据此判断零成交。多次读取不是同一快照，刚付款时可稍后复核。两侧都无记录的历史交易无法发现。字段参考 [Creem SDK](https://www.npmjs.com/package/creem/v/2.6.0)，交易字段名未经真实响应验证。脚本不重放、不修复、不创建订单，也不推算费率或已结算金额。
