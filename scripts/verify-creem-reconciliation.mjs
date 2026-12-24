@@ -57,7 +57,11 @@ async function run() {
     const secret = env[prefix + 'WEBHOOK_SECRET']
     sensitive.push(key, secret, env.CLOUDFLARE_API_TOKEN)
     const reconcile = live ? creemLiveReconcile : creemTestReconcile
-    const response = await reconcile({ DB: database(env), [prefix + 'API_KEY']: key, [prefix + 'WEBHOOK_SECRET']: secret })
+    const response = await reconcile({
+      DB: database(env), [prefix + 'API_KEY']: key, [prefix + 'WEBHOOK_SECRET']: secret,
+      [prefix + 'PRODUCT_ID']: env[prefix + 'PRODUCT_ID'] ?? (live ? 'prod_1TLXNR4MKC6Xr3lRSoRHsi' : undefined),
+      [prefix + 'STORE_ID']: env[prefix + 'STORE_ID'],
+    })
     return response.json()
   }
   const token = values['token-file'] ? readFileSync(values['token-file'], 'utf8').trim() : env.OPS_API_TOKEN?.trim()
@@ -77,7 +81,11 @@ const result = await run().catch(() => fail('Check arguments, local files and ne
 let report = JSON.stringify(result, null, 2) + '\n'
 for (const secret of sensitive) if (secret) report = report.replaceAll(secret, '[REDACTED]')
 process.stdout.write(report)
-if (!result.ok) process.exitCode = 1
+const mismatch = result.mismatch
+const differs = !mismatch || typeof mismatch !== 'object' || Array.isArray(mismatch) ||
+  Object.values(mismatch).some(value => Array.isArray(value) ? value.length > 0 : value !== false)
+if (result.ok !== true || result.errors.length || result.webhook?.registered !== true ||
+    result.webhook?.secretMatches !== true || differs) process.exitCode = 1
 if (output) {
   try { writeFileSync(output, report, { flag: 'wx', mode: 0o600 }) }
   catch { console.error('Cannot create report. Use a new writable file path.'); process.exitCode = 1 }

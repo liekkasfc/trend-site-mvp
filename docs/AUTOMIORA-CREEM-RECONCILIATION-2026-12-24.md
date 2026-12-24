@@ -11,17 +11,23 @@
 
 默认 prod，沙箱用 `--mode test` 和独立凭据。stdout 输出 JSON，默认不写盘。`--json <新文件>` 以 0600 独占创建，拒绝覆盖。退出 0 表示一致且订阅、密钥通过，1 表示异常、无法核验或保存失败。文件保存失败另见 stderr。可由每日运营任务定时执行，退出 1 时先看 errors，优先处理 paidMissingLocally，避免把读取失败记为零成交。
 
+## 店铺与交易列表
+
+Worker 使用 CREEM_LIVE_PRODUCT_ID 或 CREEM_TEST_PRODUCT_ID 查询商品。直连生产时默认使用已登记的规划套件商品 ID，直连沙箱需配置 CREEM_TEST_PRODUCT_ID。校验商品 id、环境、archived=false 和 store_id，并与 webhook 的 store_id 交叉核对。可用 CREEM_LIVE_STORE_ID 或 CREEM_TEST_STORE_ID 额外指定独立的预期店铺 ID。未配置时以已知商品 ID 为身份依据。若商品接口缺少必需字段或店铺不符，报告错误并停止零交易判定。
+
+仅在店铺核验通过、分页完整一致、total_records 为数字 0 且 items 为空数组时，creem.storeReportsZeroTransactions 才为 true，note 显示“Creem 店铺报告交易总数为 0”。有交易但没有已支付记录时，该标记为 false。读不到列表或分页矛盾时 creem 为 null，ok 为 false，详见 errors。脚本独立检查 ok、errors、注册、密钥和每项 mismatch，任何异常均退出 1。
+
 ## 读报告
 
 - ok 是总判定，mode 是环境，checkedAt 为 UTC 完成时间。errors 列出字段缺失、读取失败和差异名称。HTTP 错误只给状态，不回显响应正文。上游不可用时对应数据为 null，无法比较的差异项省略。
-- webhook.targetUrl 为预期回调地址。endpoints 列出端点的 id、脱敏 url（地址不符时为 null）、events、status、exact（严格命中）、eligible（可接收 checkout.completed 的 HTTP 订阅）、secretMatches 与 secretFingerprint。registered 表示有符合订阅条件的端点。命中口径为 origin + pathname 全等且 `delivery_mode === 'http'`。Creem 对 HTTP 投递使用 POST，[GET /v1/webhooks 的响应模型](https://docs.creem.io/api-reference/endpoint/list-webhooks)没有 `method` 字段。若额外出现非 POST 的 method，仅记入 webhook.warnings。CLI、缺失投递模式、其他主机或不同尾斜杠均不命中。只有命中、status 为 enabled 且事件显式包含 checkout.completed 时，才向专用 secret 端点读取并比对密钥。忽略列表内的 secret。缺失或异常 status 标为 unknown。targetEvents、secretMatches 和 secretFingerprint 取优先匹配项。指纹为 Creem 端 secret 的 SHA-256 前 8 位十六进制，仅供识别，比较使用完整摘要。按 [Creem Webhooks 文档](https://docs.creem.io/code/webhooks)，空事件数组表示全部订阅。本核验按显式订阅要求将其标为未通过，需人工确认。refund.created 建议订阅，缺少它不单独判失败。
+- webhook.targetUrl 为预期回调地址。endpoints 列出端点的 id、脱敏 url（地址不符时为 null）、events、status、exact（严格命中）、eligible（可接收 checkout.completed 的 HTTP 订阅）、secretMatches 与 secretFingerprint。registered 表示有符合订阅条件的端点。命中口径为 origin + pathname 全等、`delivery_mode === 'http'`、mode 与当前环境严格一致（prod 或 test），且店铺相同。缺失 mode 或跨环境的项一律拒绝。webhook.ineligible 按列表索引、有效 ID 和 reasons 逐项说明原因，即使另有合格项也会保留告警。Creem 对 HTTP 投递使用 POST，[GET /v1/webhooks 的响应模型](https://docs.creem.io/api-reference/endpoint/list-webhooks)没有 `method` 字段。若额外出现非 POST 的 method，仅记入 webhook.warnings。CLI、缺失投递模式、其他主机或不同尾斜杠均不命中。只有 ID 有效、命中、status 为 enabled 且事件显式包含 checkout.completed 时，才向专用 secret 端点读取并比对密钥。忽略列表内的 secret。缺失或异常 status 标为 unknown。targetEvents、secretMatches 和 secretFingerprint 取优先匹配项。指纹为 Creem 端 secret 的 SHA-256 前 8 位十六进制，仅供识别，比较使用完整摘要。按 [Creem Webhooks 文档](https://docs.creem.io/code/webhooks)，空事件数组表示全部订阅。本核验按显式订阅要求将其标为未通过，需人工确认。refund.created 建议订阅，缺少它不单独判失败。
 - creem.paidCount / refundedCount 统计 paid / refunded 列表。checkoutId 优先取平台值，也可经 orderId 反查 D1。currency 取交易币种，paidMinor / refundedMinor 为最小单位整数，USD 990 表示 9.90 美元。createdAt 是交易时间，未必是退款时间。已退款支付保留原付款，并按累计退款额进入退款列表。缺失字段返回 null 并报警，未知状态不计为成功。
 - d1.orders、refunds、events、deliveries 分别是订单行数、退款行数、checkout.completed 事件行数和交付次数。ordersByCurrency 按 currency 汇总 orders、paidMinor、refundedMinor、deliveries。多次回调可能对应同一订单。
 - mismatch.paidMissingLocally / refundedMissingLocally 列出本地缺失或无法定位的交易。localMissingInCreem 是仅在本地找到的订单 checkout ID。missingEvents、orphanEvents 分别标记缺事件的订单和缺订单的事件。paymentDifferences 对比订单号、币种与实付，refundDifferences 对比币种、订单及平台退款额、退款明细合计与订单累计退款。duplicatePayments 标记同一 checkout 多次支付。webhookMissing 和 secretMismatch 分别标记缺有效订阅和已确认的密钥差异，未知状态同时看 errors 与 secretMatches。
 
 ## 三种典型判读
 
-1. ok 为 true，paidCount 为 0，D1 三项均为 0，注册和密钥通过。在当前店铺可查历史内确认至今一单未成，优先检查流量与需求。注册核验不能证明网络投递或 ZIP 下载端到端可用。
+1. ok 为 true，paidCount 为 0，D1 三项均为 0，注册和密钥通过。当前店铺可查历史未显示已付款订单，优先检查流量与需求。注册核验不能证明网络投递或 ZIP 下载端到端可用。
 2. paidMissingLocally 非空。平台已收款，本地没有匹配记录。若确认缺订单，买家将卡在 202。立即按订单号排查回调，由主人修复注册或签名配置并处理历史漏单。仅修复未来投递不会补发历史订单。
 3. webhookMissing 或 secretMismatch 为 true。回调可能未送达或被 401 拒绝，买家付款后可能拿不到文件。由主人检查地址、启用状态、事件和密钥，随后复跑。
 

@@ -54,9 +54,9 @@ function creemClient(mode: Mode, key: string | undefined, errors: string[], sign
     let expectedTotal: number | undefined
     for (let page = 1; page <= limit; page++) {
       const body = record(await get(path + '?page_number=' + page + '&page_size=50', path))
-      const items = body.items ?? body.data ?? body[path.split('/')[0]]
+      const items = body.items
       const p = record(body.pagination)
-      if (minor(p.current_page) !== page) break
+      if (p.current_page !== page || typeof p.total_records !== 'number' || typeof p.total_pages !== 'number') break
       const pages = minor(p.total_pages)
       const total = minor(p.total_records)
       const next = p.next_page
@@ -68,8 +68,8 @@ function creemClient(mode: Mode, key: string | undefined, errors: string[], sign
       expectedTotal ??= total
       const last = page >= pages
       if (pages !== expectedPages || total !== expectedTotal ||
-          (next !== undefined && (last ? next !== null : minor(next) !== page + 1)) ||
-          (prev !== undefined && (page === 1 ? prev !== null : minor(prev) !== page - 1)) ||
+          (next !== undefined && (last ? next !== null : next !== page + 1)) ||
+          (prev !== undefined && (page === 1 ? prev !== null : prev !== page - 1)) ||
           (!items.length && total > 0)) break
       rows.push(...items.map(record))
       if (last) {
@@ -88,40 +88,73 @@ async function digest(secret: string) {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret)))
 }
 
-async function inspectHooks(client: ReturnType<typeof creemClient>, targetUrl: string, expected: string | undefined, errors: string[]) {
-  const rows = await client.list('webhooks')
+type Identity = { mode: Mode, productId?: string, storeId?: string }
+const storeError = '店铺身份不符，这个 API key 指向的不是我们的店铺'
+
+async function verifyStore(client: ReturnType<typeof creemClient>, identity: Identity, errors: string[]) {
+  const { productId, mode, storeId } = identity
+  if (!productId || !id(productId) || productId.startsWith('REPLACE_')) {
+    errors.push('Missing or invalid configured product ID')
+    return null
+  }
+  const product = record(await client.get('products?product_id=' + encodeURIComponent(productId), 'product'))
+  const store = product.store_id
+  if (typeof store !== 'string' || !id(store) || product.archived !== false || !product.id || !product.mode) {
+    errors.push('店铺校验失败，商品已归档或无法确认商品及店铺信息')
+    return null
+  }
+  if (product.id !== productId || product.mode !== mode || (storeId !== undefined && store !== storeId)) {
+    errors.push(storeError)
+    return null
+  }
+  return store
+}
+
+async function inspectHooks(rows: Row[] | null, client: ReturnType<typeof creemClient>, targetUrl: string,
+  mode: Mode, store: string | null, expected: string | undefined, errors: string[]) {
   const endpoints = []
+  const ineligible = []
   const warnings: string[] = []
   const target = new URL(targetUrl)
-  for (const hook of rows ?? []) {
-    let url: URL
+  for (const [index, hook] of (rows ?? []).entries()) {
+    const reasons: string[] = []
+    const sameMode = hook.mode === mode
+    if (!sameMode) reasons.push(hook.mode === undefined ? 'missing mode' : 'mode mismatch')
+    const sameStore = store !== null && hook.store_id === store
+    if (!sameStore) {
+      reasons.push('store mismatch or unverified')
+      if (store) errors.push('Webhook 店铺与商品店铺不一致或缺少店铺 ID')
+    }
+    let addressMatches = false
     try {
-      if (typeof hook.url !== 'string') throw new Error()
-      url = new URL(hook.url)
+      const url = new URL(typeof hook.url === 'string' ? hook.url : '')
+      addressMatches = !url.username && !url.password && url.origin === target.origin && url.pathname === target.pathname
     } catch {
       errors.push('Invalid webhook URL')
-      continue
     }
+    if (!addressMatches) reasons.push('URL mismatch')
     // Creem POSTs HTTP deliveries. WebhookEntity does not require a method field.
-    const addressMatches = !url.username && !url.password && url.origin === target.origin && url.pathname === target.pathname
-    const exact = addressMatches && hook.delivery_mode === 'http'
+    if (hook.delivery_mode !== 'http') reasons.push('delivery_mode is not http')
+    const exact = sameMode && sameStore && addressMatches && hook.delivery_mode === 'http'
     const events = Array.isArray(hook.events) ? hook.events.filter((e): e is string => typeof e === 'string' && /^[\w.*-]+$/.test(e)) : []
-    const validEvents = Array.isArray(hook.events) && events.length === hook.events.length
     const status = hook.status === 'enabled' || hook.status === 'disabled' ? hook.status : 'unknown'
-    const subscribed = validEvents && events.includes('checkout.completed')
+    if (status !== 'enabled') reasons.push('status ' + status)
+    if (!Array.isArray(hook.events) || events.length !== hook.events.length) reasons.push('invalid events')
+    else if (!events.length) reasons.push('empty events')
+    else if (!events.includes('checkout.completed')) reasons.push('missing checkout.completed')
+    const hookId = typeof hook.id === 'string' ? id(hook.id) : null
+    if (!hookId) reasons.push('invalid ID')
     const endpoint = {
-      id: typeof hook.id === 'string' ? id(hook.id) : null, url: addressMatches ? targetUrl : null, events, status,
-      exact, eligible: exact && status === 'enabled' && subscribed, secretMatches: null as boolean | null, secretFingerprint: null as string | null,
+      id: hookId, url: addressMatches ? targetUrl : null, events, status,
+      exact, eligible: !reasons.length, secretMatches: null as boolean | null, secretFingerprint: null as string | null,
     }
     endpoints.push(endpoint)
-    if (addressMatches && hook.delivery_mode !== 'http' && hook.delivery_mode !== 'cli')
-      errors.push('Unknown webhook delivery mode')
-    if (!exact) continue
+    if (!endpoint.eligible) {
+      ineligible.push({ index, id: hookId, reasons })
+      warnings.push('Webhook ' + index + ': ' + reasons.join(', '))
+      continue
+    }
     if (hook.method !== undefined && hook.method !== 'POST') warnings.push('Unexpected method for HTTP webhook')
-    if (status === 'unknown') errors.push('Unknown webhook status')
-    if (!validEvents) errors.push('Invalid webhook events')
-    if (!endpoint.id) { errors.push('Invalid webhook ID'); continue }
-    if (!endpoint.eligible) continue
     const secret = record(await client.get('webhooks/' + endpoint.id + '/secret', 'webhook secret')).secret
     if (typeof secret !== 'string' || !secret) { errors.push('Webhook secret unavailable'); continue }
     const hash = await digest(secret)
@@ -138,7 +171,7 @@ async function inspectHooks(client: ReturnType<typeof creemClient>, targetUrl: s
   if (eligible.some(e => e.secretMatches === false)) errors.push('Webhook secret mismatch')
   return {
     registered: rows ? !!eligible.length : null, targetUrl, targetEvents: selected?.events ?? [],
-    secretMatches: selected?.secretMatches ?? null, secretFingerprint: selected?.secretFingerprint ?? null, endpoints, warnings,
+    secretMatches: selected?.secretMatches ?? null, secretFingerprint: selected?.secretFingerprint ?? null, endpoints, ineligible, warnings,
   }
 }
 
@@ -207,7 +240,11 @@ function transactions(rows: Row[], orders: Order[], mode: Mode, errors: string[]
       refunded.push({ ...common, refundedMinor })
     }
   }
-  return { paidCount: paid.length, refundedCount: refunded.length, paid, refunded }
+  return {
+    paidCount: paid.length, refundedCount: refunded.length, paid, refunded,
+    storeReportsZeroTransactions: rows.length === 0,
+    note: rows.length === 0 ? 'Creem 店铺报告交易总数为 0' : null,
+  }
 }
 
 function compare(local: Awaited<ReturnType<typeof ledger>>, remote: ReturnType<typeof transactions>) {
@@ -248,35 +285,39 @@ function compare(local: Awaited<ReturnType<typeof ledger>>, remote: ReturnType<t
   }
 }
 
-async function reconcile(mode: Mode, db: D1Database, key?: string, secret?: string) {
+async function reconcile(identity: Identity, db: D1Database, key?: string, secret?: string) {
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<Response>(resolve => {
     timer = setTimeout(() => {
       controller.abort()
       resolve(Response.json({
-        ok: false, mode, checkedAt: new Date().toISOString(), errors: ['Reconciliation timed out'],
+        ok: false, mode: identity.mode, checkedAt: new Date().toISOString(), errors: ['Reconciliation timed out'],
       }, { headers: { 'Cache-Control': 'no-store' } }))
     }, 45000)
   })
   try {
-    return await Promise.race([collect(mode, db, controller.signal, key, secret), timeout])
+    return await Promise.race([collect(identity, db, controller.signal, key, secret), timeout])
   } finally {
     clearTimeout(timer)
   }
 }
 
-async function collect(mode: Mode, db: D1Database, signal: AbortSignal, key?: string, secret?: string) {
+async function collect(identity: Identity, db: D1Database, signal: AbortSignal, key?: string, secret?: string) {
   const errors: string[] = []
+  const { mode } = identity
   const live = mode === 'prod'
   const target = live ? 'https://api.automiora.com/v1/creem-live/webhook' : 'https://creem-test-api.automiora.com/v1/creem-test/webhook'
   const client = creemClient(mode, key, errors, signal)
-  const [webhook, rows, local] = await Promise.all([
-    inspectHooks(client, target, secret, errors),
+  const [store, hooks, rows, local] = await Promise.all([
+    verifyStore(client, identity, errors),
+    client.list('webhooks'),
     client.list('transactions/search'),
     ledger(db, live ? 'creem_live' : 'creem_test', signal).catch(() => { errors.push('D1 unavailable'); return null }),
   ])
-  const creem = rows && transactions(rows, local?.orders ?? [], mode, errors)
+  const webhook = await inspectHooks(hooks, client, target, mode, store, secret, errors)
+  const storeVerified = store !== null && hooks !== null && hooks.every(hook => hook.store_id === store)
+  const creem = storeVerified && rows ? transactions(rows, local?.orders ?? [], mode, errors) : null
   const differences = local && creem && compare(local, creem)
   if (differences) {
     for (const [name, value] of Object.entries(differences)) if (Array.isArray(value) ? value.length : value) errors.push(name)
@@ -291,10 +332,12 @@ async function collect(mode: Mode, db: D1Database, signal: AbortSignal, key?: st
   }, { headers: { 'Cache-Control': 'no-store' } })
 }
 
-export async function creemLiveReconcile(env: CreemLiveEnv): Promise<Response> {
-  return reconcile('prod', env.DB, env.CREEM_LIVE_API_KEY, env.CREEM_LIVE_WEBHOOK_SECRET)
+export async function creemLiveReconcile(env: CreemLiveEnv & { CREEM_LIVE_STORE_ID?: string }): Promise<Response> {
+  return reconcile({ mode: 'prod', productId: env.CREEM_LIVE_PRODUCT_ID, storeId: env.CREEM_LIVE_STORE_ID },
+    env.DB, env.CREEM_LIVE_API_KEY, env.CREEM_LIVE_WEBHOOK_SECRET)
 }
 
-export async function creemTestReconcile(env: CreemTestEnv): Promise<Response> {
-  return reconcile('test', env.DB, env.CREEM_TEST_API_KEY, env.CREEM_TEST_WEBHOOK_SECRET)
+export async function creemTestReconcile(env: CreemTestEnv & { CREEM_TEST_STORE_ID?: string }): Promise<Response> {
+  return reconcile({ mode: 'test', productId: env.CREEM_TEST_PRODUCT_ID, storeId: env.CREEM_TEST_STORE_ID },
+    env.DB, env.CREEM_TEST_API_KEY, env.CREEM_TEST_WEBHOOK_SECRET)
 }

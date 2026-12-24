@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { creemLiveReconcile } from '../workers/automiora-api/src/creem-reconcile.ts'
 import worker from '../workers/automiora-api/src/index.ts'
@@ -14,12 +15,13 @@ const order = { checkout_id: 'ch_one', order_id: 'ord_one', currency: 'USD', pai
 const events = [{ object_id: 'ch_one' }]
 
 async function check(t, { sandbox = false, hooks = [hook], payments = [], orders = [], refunds = [], callbacks = [],
-  mismatch = false, failure = false, noSecret = false, pagination = p => p, calls = [] } = {}) {
+  mismatch = false, failure = false, noSecret = false, pagination = p => p, calls = [], product = {}, transform = body => body } = {}) {
   const secret = randomUUID()
   const key = randomUUID()
   const token = randomUUID()
   const prefix = sandbox ? 'CREEM_TEST_' : 'CREEM_LIVE_'
   const env = {
+    [prefix + 'PRODUCT_ID']: 'prod_mock', [prefix + 'STORE_ID']: 'store_mock',
     OPS_API_TOKEN: token, [prefix + 'API_KEY']: key,
     [prefix + 'WEBHOOK_SECRET']: noSecret ? undefined : mismatch ? randomUUID() : secret,
     DB: { prepare(sql) {
@@ -35,9 +37,14 @@ async function check(t, { sandbox = false, hooks = [hook], payments = [], orders
     assert.equal(options.method ?? 'GET', 'GET')
     if (u.pathname === '/v1/webhooks/wh_one/secret') return Response.json({ secret })
     if (failure) return new Response(secret, { status: 403 })
+    if (u.pathname === '/v1/products') {
+      assert.equal(u.searchParams.get('product_id'), 'prod_mock')
+      return Response.json({ id: 'prod_mock', mode: sandbox ? 'test' : 'prod', store_id: 'store_mock', archived: false, ...product })
+    }
     const page = Number(u.searchParams.get('page_number'))
     const items = u.pathname === '/v1/webhooks' ? hooks : payments
-    return Response.json({ items: items.slice(page - 1, page), pagination: pagination({ current_page: page, total_pages: items.length, total_records: items.length, next_page: page < items.length ? page + 1 : null, prev_page: page > 1 ? page - 1 : null }) })
+    const body = { items: items.slice(page - 1, page), pagination: pagination({ current_page: page, total_pages: items.length, total_records: items.length, next_page: page < items.length ? page + 1 : null, prev_page: page > 1 ? page - 1 : null }) }
+    return Response.json(u.pathname === '/v1/webhooks' ? body : transform(body))
   })
   const path = 'https://api.automiora.com/v1/ops/creem-' + (sandbox ? 'test' : 'live') + '/reconcile'
   assert.equal((await worker.fetch(new Request(path), env)).status, 401)
@@ -62,6 +69,8 @@ test('empty store with active webhook is healthy', async t => {
   const r = await check(t)
   assert.equal(r.ok, true)
   assert.equal(r.creem.paidCount, 0)
+  assert.equal(r.creem.storeReportsZeroTransactions, true)
+  assert.match(r.creem.note, /Creem 店铺报告交易总数为 0/)
   assert.match(r.webhook.secretFingerprint, /^[a-f0-9]{8}$/)
 })
 
@@ -214,7 +223,7 @@ for (const [name, pagination] of [
 
 test('malformed rows preserve later records', async t => {
   const invalid = { toString: null }
-  const r = await check(t, { hooks: [{ url: invalid }, hook], payments: [{ status: invalid }, paid] })
+  const r = await check(t, { hooks: [{ ...hook, url: invalid }, hook], payments: [{ status: invalid }, paid] })
   assert.equal(r.webhook.registered, true)
   assert.equal(r.creem.paidCount, 1)
   assert.ok(r.errors.some(e => e.includes('webhook')))
@@ -229,13 +238,94 @@ test('overall deadline aborts outstanding requests', async t => {
     return new Promise(() => {})
   })
   const response = creemLiveReconcile({
-    CREEM_LIVE_API_KEY: randomUUID(),
+    CREEM_LIVE_API_KEY: randomUUID(), CREEM_LIVE_PRODUCT_ID: 'prod_mock',
     DB: { prepare: () => ({ all: async () => ({ results: [] }) }) },
   })
-  assert.equal(signals.length, 2)
+  assert.equal(signals.length, 3)
   t.mock.timers.tick(45000)
   const report = await (await response).json()
   assert.equal(report.ok, false)
   assert.deepEqual(report.errors, ['Reconciliation timed out'])
   assert.ok(signals.every(signal => signal.aborted))
+})
+
+for (const [sandbox, mode, valid] of [
+  [false, 'test', false], [true, 'prod', false], [false, undefined, false],
+  [false, 'prod', true], [false, 'sandbox', false], [true, 'test', true],
+]) {
+  test('webhook environment ' + (sandbox ? 'test' : 'prod') + ' receiving ' + mode, async t => {
+    const calls = []
+    const url = sandbox ? 'https://creem-test-api.automiora.com/v1/creem-test/webhook' : hook.url
+    const r = await check(t, { sandbox, calls, hooks: [{ ...hook, mode, url }] })
+    assert.equal(r.webhook.registered, valid)
+    assert.equal(r.ok, valid)
+    assert.equal(calls.filter(c => c.endsWith('/secret')).length, Number(valid))
+    if (!valid) assert.match(r.webhook.ineligible[0].reasons.join(), /mode/)
+  })
+}
+
+for (const [name, transform] of [
+  ['missing total', b => { delete b.pagination.total_records; return b }],
+  ['string zero', b => ({ ...b, pagination: { ...b.pagination, total_records: '0' } })],
+  ['invalid total', b => ({ ...b, pagination: { ...b.pagination, total_records: NaN } })],
+  ['non-array items', b => ({ ...b, items: {}, data: [] })],
+  ['missing items', b => ({ ...b, items: undefined, data: [] })],
+  ['inconsistent count', b => ({ ...b, items: [paid] })],
+  ['contradictory pages', b => ({ ...b, pagination: { ...b.pagination, total_pages: 2 } })],
+]) {
+  test('never infer zero from ' + name, async t => {
+    const r = await check(t, { transform })
+    assert.equal(r.ok, false)
+    assert.equal(r.creem, null)
+    assert.ok(r.errors.length)
+  })
+}
+
+for (const product of [{ id: 'prod_other' }, { mode: 'test' }, { store_id: 'store_other' }, { archived: true }, { archived: undefined }]) {
+  test('reject product mismatch ' + Object.keys(product)[0] + '=' + Object.values(product)[0], async t => {
+    const calls = []
+    const r = await check(t, { product, calls })
+    assert.equal(r.ok, false)
+    assert.equal(r.creem, null)
+    assert.ok(r.errors.some(e => e.includes('店铺')))
+    assert.ok(!calls.some(c => c.endsWith('/secret')))
+  })
+}
+
+test('report each rejected endpoint alongside a valid subscription', async t => {
+  const calls = []
+  const r = await check(t, { calls, hooks: [{ ...hook, events: [] }, { ...hook, id: '../invalid' }, hook] })
+  assert.equal(r.ok, true)
+  assert.equal(r.webhook.ineligible.length, 2)
+  assert.match(r.webhook.ineligible[0].reasons.join(), /empty events/)
+  assert.match(r.webhook.ineligible[1].reasons.join(), /invalid ID/)
+  assert.equal(calls.filter(c => c.endsWith('/secret')).length, 1)
+})
+
+test('invalid ID alone never registers', async t => {
+  const r = await check(t, { hooks: [{ ...hook, id: '' }] })
+  assert.equal(r.webhook.registered, false)
+  assert.equal(r.ok, false)
+})
+
+test('reject webhook from different store than product', async t => {
+  const calls = []
+  const r = await check(t, { calls, hooks: [{ ...hook, store_id: 'store_other' }] })
+  assert.equal(r.ok, false)
+  assert.equal(r.creem, null)
+  assert.ok(!calls.some(c => c.endsWith('/secret')))
+  assert.ok(r.errors.some(e => e.includes('店铺')))
+})
+
+test('CLI checks errors, registration, secret and mismatch independently of ok', () => {
+  const healthy = { mode: 'prod', ok: true, errors: [], webhook: { registered: true, secretMatches: true },
+    mismatch: { webhookMissing: false, paidMissingLocally: [] } }
+  for (const patch of [null, { ok: false }, { errors: ['failed'] }, { webhook: { registered: false, secretMatches: true } },
+    { webhook: { registered: true, secretMatches: false } }, { mismatch: { duplicatePayments: true } },
+    { mismatch: { paidMissingLocally: [{}] } }]) {
+    const mock = 'globalThis.fetch = async () => Response.json(' + JSON.stringify({ ...healthy, ...patch }) + ')'
+    const child = spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(mock),
+      'scripts/verify-creem-reconciliation.mjs'], { env: { OPS_API_TOKEN: randomUUID() } })
+    assert.equal(child.status, patch ? 1 : 0)
+  }
 })
