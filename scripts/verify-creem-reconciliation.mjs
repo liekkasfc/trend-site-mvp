@@ -6,6 +6,10 @@ const sensitive = []
 let mode = 'prod'
 let output
 const fail = reason => ({ ok: false, mode, checkedAt: new Date().toISOString(), errors: [reason] })
+// Every difference the Worker reports is part of the contract; a missing one cannot be treated as clean.
+const REQUIRED_MISMATCH = ['webhookMissing', 'secretMismatch', 'paidMissingLocally', 'refundedMissingLocally',
+  'localMissingInCreem', 'missingEvents', 'orphanEvents', 'paymentDifferences', 'refundDifferences',
+  'amountMismatches', 'chargebacks', 'duplicatePayments']
 
 function readKey(path) {
   const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
@@ -84,8 +88,19 @@ process.stdout.write(report)
 const mismatch = result.mismatch
 const differs = !mismatch || typeof mismatch !== 'object' || Array.isArray(mismatch) ||
   Object.values(mismatch).some(value => Array.isArray(value) ? value.length > 0 : value !== false)
-if (result.ok !== true || result.errors.length || result.webhook?.registered !== true ||
-    result.webhook?.secretMatches !== true || differs) process.exitCode = 1
+// The report shape is part of the contract: a missing difference field means the Worker could not be judged.
+const complete = !!mismatch && typeof mismatch === 'object' && !Array.isArray(mismatch) &&
+  REQUIRED_MISMATCH.every(key => key in mismatch)
+const creem = result.creem
+const creemComplete = creem === null || creem === undefined ||
+  (typeof creem === 'object' && Array.isArray(creem.paid) && Array.isArray(creem.refunded) &&
+    Array.isArray(creem.chargedBack) && creem.paidCount === creem.paid.length &&
+    creem.refundedCount === creem.refunded.length && creem.chargedBackCount === creem.chargedBack.length)
+if (!complete) console.error('Worker report is missing required difference fields.')
+if (!creemComplete) console.error('Worker report has inconsistent Creem counters.')
+if (result.ok !== true || !Array.isArray(result.errors) || result.errors.length ||
+    result.webhook?.registered !== true || result.webhook?.secretMatches !== true ||
+    differs || !complete || !creemComplete) process.exitCode = 1
 if (output) {
   try { writeFileSync(output, report, { flag: 'wx', mode: 0o600 }) }
   catch { console.error('Cannot create report. Use a new writable file path.'); process.exitCode = 1 }

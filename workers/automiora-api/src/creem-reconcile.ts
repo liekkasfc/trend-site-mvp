@@ -8,6 +8,8 @@ type Row = Record<string, unknown>
 type Mode = 'prod' | 'test'
 type Order = { checkout_id: string, order_id: string, currency: string, paid_minor: number, refunded_minor: number, delivery_count: number }
 type Refund = Pick<Order, 'checkout_id' | 'currency'> & { amount_minor: number }
+// Creem names the money fields amount_paid and amount; amount is the gross total and may include tax.
+type AmountSource = 'amount_paid' | 'amount'
 
 function record(value: unknown): Row {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Row : {}
@@ -48,13 +50,19 @@ function creemClient(mode: Mode, key: string | undefined, errors: string[], sign
     return null
   }
 
-  async function list(path: string) {
+  async function list(path: string, params: Record<string, string> = {}) {
     const rows: Row[] = []
     const limit = 500
     let expectedPages: number | undefined
     let expectedTotal: number | undefined
     for (let page = 1; page <= limit; page++) {
-      const body = record(await get(path + '?page_number=' + page + '&page_size=50', path))
+      // Pagination owns page_number and page_size; filters are appended without a second "?" and never override them.
+      const query = new URLSearchParams({ page_number: String(page), page_size: '50' })
+      for (const [key, value] of Object.entries(params)) {
+        if (key === 'page_number' || key === 'page_size') continue
+        query.set(key, value)
+      }
+      const body = record(await get(path + '?' + query.toString(), path))
       const items = body.items
       const p = record(body.pagination)
       if (p.current_page !== page || typeof p.total_records !== 'number' || typeof p.total_pages !== 'number') break
@@ -62,15 +70,16 @@ function creemClient(mode: Mode, key: string | undefined, errors: string[], sign
       const total = minor(p.total_records)
       const next = p.next_page
       const prev = p.prev_page
-      if (!Array.isArray(items) || pages === null || total === null ||
+      // PaginationEntity requires next_page and prev_page; a missing value means incomplete pagination metadata.
+      if (!Array.isArray(items) || pages === null || total === null || next === undefined || prev === undefined ||
           pages > limit || page > Math.max(1, pages) || items.length > 50 ||
           (pages === 0 && total !== 0) || (total === 0 && pages > 1)) break
       expectedPages ??= pages
       expectedTotal ??= total
       const last = page >= pages
       if (pages !== expectedPages || total !== expectedTotal ||
-          (next !== undefined && (last ? next !== null : next !== page + 1)) ||
-          (prev !== undefined && (page === 1 ? prev !== null : prev !== page - 1)) ||
+          (last ? next !== null : next !== page + 1) ||
+          (page === 1 ? prev !== null : prev !== page - 1) ||
           (!items.length && total > 0)) break
       rows.push(...items.map(record))
       if (last) {
@@ -91,12 +100,16 @@ async function digest(secret: string) {
 
 type Identity = { mode: Mode, productId?: string, storeId?: string }
 
+// A missing or placeholder product id must never be treated as "nobody bought".
+function configuredProductId(value: string | undefined): string | null {
+  if (!value || value.startsWith('REPLACE_')) return null
+  return id(value) ? value : null
+}
+
 async function verifyProduct(client: ReturnType<typeof creemClient>, identity: Identity, errors: string[], warnings: string[]) {
-  const { productId, mode, storeId } = identity
-  if (!productId || !id(productId) || productId.startsWith('REPLACE_')) {
-    errors.push('Missing or invalid configured product ID')
-    return null
-  }
+  const { mode, storeId } = identity
+  const productId = configuredProductId(identity.productId)
+  if (!productId) return null
   const raw = await client.get('products?product_id=' + encodeURIComponent(productId), 'product')
   if (raw === null && !errors.includes('product HTTP 404')) {
     errors.push('店铺校验失败，无法读取商品')
@@ -223,13 +236,16 @@ async function ledger(db: D1Database, prefix: string, signal: AbortSignal) {
   return { orders, refunds, events, summary }
 }
 
-function transactions(rows: Row[], orders: Order[], mode: Mode, errors: string[]) {
+function transactions(rows: Row[], orders: Order[], mode: Mode, errors: string[], productId: string | null) {
   const byOrder = new Map(orders.map(o => [o.order_id, o.checkout_id]))
   const paid = []
   const refunded = []
+  const chargedBack = []
   for (const [index, row] of rows.entries()) {
     const label = 'Transaction ' + (index + 1)
-    if (row.mode && row.mode !== mode) { errors.push(label + ' mode mismatch'); continue }
+    // TransactionEntity requires mode; an absent or foreign mode means the row cannot be trusted.
+    if (row.mode === undefined || row.mode === null) { errors.push(label + ' missing mode'); continue }
+    if (row.mode !== mode) { errors.push(label + ' mode mismatch'); continue }
     const rawStatus = row.status ?? row.payment_status ?? row.state
     if (typeof rawStatus !== 'string' || (row.type !== undefined && typeof row.type !== 'string')) {
       errors.push(label + ' invalid status or type')
@@ -239,7 +255,9 @@ function transactions(rows: Row[], orders: Order[], mode: Mode, errors: string[]
     if (['pending', 'declined', 'canceled', 'cancelled', 'void', 'uncollectible', 'failed'].includes(status)) continue
     const refundOnly = row.type === 'refund'
     const partial = ['partialrefund', 'partial_refund', 'partially_refunded'].includes(status)
-    if (!partial && !['paid', 'completed', 'succeeded', 'success', 'refunded'].includes(status)) {
+    // TransactionStatus spells the state chargedBack; chargeback, charged_back and charge_back are the same state.
+    const chargeback = ['chargedback', 'chargeback', 'charged_back', 'charge_back'].includes(status)
+    if (!partial && !chargeback && !['paid', 'completed', 'succeeded', 'success', 'refunded'].includes(status)) {
       errors.push(label + ' unknown status')
       continue
     }
@@ -250,21 +268,37 @@ function transactions(rows: Row[], orders: Order[], mode: Mode, errors: string[]
     const createdAt = timestamp(row.created_at ?? row.createdAt ?? row.paid_at ?? row.paidAt)
     const common = { checkoutId, orderId, currency, createdAt }
     for (const [field, value] of Object.entries(common)) if (value === null) errors.push(label + ' missing ' + field)
-    const amount = row.amount_minor ?? row.amount ?? row.total ?? row.price
-    const paidMinor = minor(row.amount_paid ?? row.amountPaid ?? row.paid_minor ?? amount)
+    const gross = row.amount_minor ?? row.amount ?? row.total ?? row.price
+    const rawPaid = row.amount_paid ?? row.amountPaid ?? row.paid_minor
+    const amountSource: AmountSource = rawPaid === undefined || rawPaid === null ? 'amount' : 'amount_paid'
+    const paidMinor = minor(rawPaid ?? gross)
+    if (chargeback) {
+      // A chargeback is a settled payment reversed by the platform: it is neither a payment nor a refund.
+      if (paidMinor === null) { errors.push(label + ' invalid amount'); continue }
+      chargedBack.push({ ...common, amountMinor: paidMinor, amountSource })
+      continue
+    }
     if (!refundOnly) {
-      if (paidMinor === null) errors.push(label + ' invalid paidMinor')
-      paid.push({ ...common, paidMinor })
+      if (paidMinor === null) { errors.push(label + ' invalid paidMinor'); continue }
+      paid.push({ ...common, paidMinor, amountSource })
     }
     const refund = row.refunded_amount ?? row.refundedAmount ?? row.refunded_minor ?? row.refund_amount
     if (partial || refundOnly || status === 'refunded' || (refund != null && minor(refund) !== 0)) {
-      const refundedMinor = minor(refund ?? (refundOnly ? amount : status === 'refunded' ? paidMinor : null))
-      if (!refundedMinor) errors.push(label + ' invalid refundedMinor')
+      const refundedMinor = minor(refund ?? (refundOnly ? gross : status === 'refunded' ? paidMinor : null))
+      if (!refundedMinor) { errors.push(label + ' invalid refundedMinor'); continue }
       refunded.push({ ...common, refundedMinor })
     }
   }
   return {
-    paidCount: paid.length, refundedCount: refunded.length, paid, refunded,
+    paidCount: paid.length, refundedCount: refunded.length, chargedBackCount: chargedBack.length,
+    paid, refunded, chargedBack,
+    // The official transaction payload has no product field, so the product scope rests on the filtered request.
+    productFilter: {
+      productId, applied: productId !== null, basis: 'request',
+      note: productId
+        ? '交易查询已按本商品 ID 过滤；官方响应不含商品 ID 字段，商品归属以请求侧过滤为准'
+        : '未配置商品 ID，无法按商品过滤交易',
+    },
     storeReportsZeroTransactions: rows.length === 0,
     note: rows.length === 0 ? 'Creem 店铺报告交易总数为 0' : null,
   }
@@ -274,14 +308,30 @@ function compare(local: Awaited<ReturnType<typeof ledger>>, remote: ReturnType<t
   const orders = new Map(local.orders.map(o => [o.checkout_id, o]))
   const events = new Set(local.events.map(e => e.object_id))
   const payments = new Set(remote.paid.flatMap(p => p.checkoutId ? [p.checkoutId] : []))
+  // A charged back order still exists on Creem, so it is not a locally missing payment.
+  const known = new Set([...payments, ...remote.chargedBack.flatMap(c => c.checkoutId ? [c.checkoutId] : [])])
   const paidMissingLocally = remote.paid.filter(p => !p.checkoutId || !orders.has(p.checkoutId))
-  const localMissingInCreem = local.orders.filter(o => !payments.has(o.checkout_id)).map(o => o.checkout_id)
+  const localMissingInCreem = local.orders.filter(o => !known.has(o.checkout_id)).map(o => o.checkout_id)
   const missingEvents = local.orders.filter(o => !events.has(o.checkout_id)).map(o => o.checkout_id)
   const orphanEvents = [...events].filter(key => !orders.has(key))
+  // Structural identity only. Amounts are compared separately because Creem amount may include tax.
   const paymentDifferences = remote.paid.filter(p => {
     const o = p.checkoutId && orders.get(p.checkoutId)
-    return o && (o.order_id !== p.orderId || o.currency !== p.currency || o.paid_minor !== p.paidMinor)
+    return o && (o.order_id !== p.orderId || o.currency !== p.currency)
   })
+  const amountMismatches = remote.paid.flatMap(p => {
+    const o = p.checkoutId ? orders.get(p.checkoutId) : undefined
+    if (!o || o.paid_minor === p.paidMinor) return []
+    return [{
+      checkoutId: p.checkoutId, orderId: p.orderId, currency: p.currency,
+      localPaidMinor: o.paid_minor, creemMinor: p.paidMinor, source: p.amountSource,
+    }]
+  })
+  const chargebacks = remote.chargedBack.map(c => ({
+    checkoutId: c.checkoutId, orderId: c.orderId, currency: c.currency,
+    amountMinor: c.amountMinor, source: c.amountSource,
+    localOrder: !!c.checkoutId && orders.has(c.checkoutId),
+  }))
   const sums = new Map<string, number>()
   const recorded = new Map<string, number>()
   const refundDifferences = new Set<string>()
@@ -304,7 +354,8 @@ function compare(local: Awaited<ReturnType<typeof ledger>>, remote: ReturnType<t
   const refundedMissingLocally = remote.refunded.filter(r => !r.checkoutId || !recorded.has(r.checkoutId))
   return {
     paidMissingLocally, refundedMissingLocally, localMissingInCreem, missingEvents, orphanEvents,
-    paymentDifferences, refundDifferences: [...refundDifferences], duplicatePayments: payments.size !== remote.paid.filter(p => p.checkoutId).length,
+    paymentDifferences, refundDifferences: [...refundDifferences], amountMismatches, chargebacks,
+    duplicatePayments: payments.size !== remote.paid.filter(p => p.checkoutId).length,
   }
 }
 
@@ -333,10 +384,13 @@ async function collect(identity: Identity, db: D1Database, signal: AbortSignal, 
   const target = live ? 'https://api.automiora.com/v1/creem-live/webhook' : 'https://creem-test-api.automiora.com/v1/creem-test/webhook'
   const client = creemClient(mode, key, errors, signal)
   const warnings: string[] = []
+  const productId = configuredProductId(identity.productId)
+  // Without a product id the transaction query cannot be scoped, so this branch fails closed.
+  if (!productId) errors.push('Missing or invalid configured product ID')
   const [product, hooks, rows, local] = await Promise.all([
     verifyProduct(client, identity, errors, warnings),
     client.list('webhooks'),
-    client.list('transactions/search'),
+    productId ? client.list('transactions/search', { product_id: productId }) : Promise.resolve(null),
     ledger(db, live ? 'creem_live' : 'creem_test', signal).catch(() => { errors.push('D1 unavailable'); return null }),
   ])
   const candidate = product?.storeId ?? hooks?.[0]?.store_id
@@ -345,7 +399,7 @@ async function collect(identity: Identity, db: D1Database, signal: AbortSignal, 
     hooks.every(hook => store !== null && hook.store_id === store)
   if (product && hooks && !storeVerified) errors.push('Webhook 店铺与预期不一致或缺少店铺 ID')
   const webhook = await inspectHooks(hooks, client, target, mode, storeVerified ? store : null, secret, errors)
-  const creem = storeVerified && rows ? transactions(rows, local?.orders ?? [], mode, errors) : null
+  const creem = storeVerified && rows ? transactions(rows, local?.orders ?? [], mode, errors, productId) : null
   const differences = local && creem && compare(local, creem)
   if (differences) {
     for (const [name, value] of Object.entries(differences)) if (Array.isArray(value) ? value.length : value) errors.push(name)

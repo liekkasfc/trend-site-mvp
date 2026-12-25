@@ -10,18 +10,18 @@ const hook = {
   id: 'wh_one', mode: 'prod', object: 'webhook', store_id: 'store_mock', name: 'Production billing events',
   url, delivery_mode: 'http', status: 'enabled', events: ['checkout.completed'],
 }
-const paid = { order: 'ord_one', checkout_id: 'ch_one', currency: 'USD', amount: 990, status: 'paid', created_at: 1700000000 }
+const paid = { mode: 'prod', order: 'ord_one', checkout_id: 'ch_one', currency: 'USD', amount: 990, status: 'paid', created_at: 1700000000 }
 const order = { checkout_id: 'ch_one', order_id: 'ord_one', currency: 'USD', paid_minor: 990, refunded_minor: 0, delivery_count: 1 }
 const events = [{ object_id: 'ch_one' }]
 
 async function check(t, { sandbox = false, hooks = [hook], payments = [], orders = [], refunds = [], callbacks = [],
-  mismatch = false, failure = false, noSecret = false, pagination = p => p, calls = [], product = {}, defaultStore = false, transform = body => body } = {}) {
+  mismatch = false, failure = false, noSecret = false, noProductId = false, pagination = p => p, calls = [], urls = [], product = {}, defaultStore = false, transform = body => body } = {}) {
   const secret = randomUUID()
   const key = randomUUID()
   const token = randomUUID()
   const prefix = sandbox ? 'CREEM_TEST_' : 'CREEM_LIVE_'
   const env = {
-    [prefix + 'PRODUCT_ID']: 'prod_mock', [prefix + 'STORE_ID']: defaultStore ? undefined : 'store_mock',
+    [prefix + 'PRODUCT_ID']: noProductId ? undefined : 'prod_mock', [prefix + 'STORE_ID']: defaultStore ? undefined : 'store_mock',
     OPS_API_TOKEN: token, [prefix + 'API_KEY']: key,
     [prefix + 'WEBHOOK_SECRET']: noSecret ? undefined : mismatch ? randomUUID() : secret,
     DB: { prepare(sql) {
@@ -32,6 +32,7 @@ async function check(t, { sandbox = false, hooks = [hook], payments = [], orders
   t.mock.method(globalThis, 'fetch', async (input, options) => {
     const u = new URL(input)
     calls.push(u.pathname)
+    urls.push(u.pathname + u.search)
     assert.equal(u.origin, sandbox ? 'https://test-api.creem.io' : 'https://api.creem.io')
     assert.equal(options.headers['x-api-key'], key)
     assert.equal(options.method ?? 'GET', 'GET')
@@ -109,7 +110,7 @@ test('second page paid order absent locally is reported without customer data', 
 
 test('sandbox resolves order-only transactions and aggregates partial refunds', async t => {
   const r = await check(t, { sandbox: true, hooks: [{ ...hook, mode: 'test', url: 'https://creem-test-api.automiora.com/v1/creem-test/webhook' }],
-    payments: [{ ...paid, checkout_id: undefined, status: 'partialRefund', amount_paid: 1089, refunded_amount: 100 }],
+    payments: [{ ...paid, mode: 'test', checkout_id: undefined, status: 'partialRefund', amount_paid: 1089, refunded_amount: 100 }],
     orders: [{ ...order, paid_minor: 1089, refunded_minor: 100 }], callbacks: events,
     refunds: [40, 60].map(amount_minor => ({ checkout_id: 'ch_one', currency: 'USD', amount_minor })) })
   assert.equal(r.ok, true)
@@ -118,11 +119,13 @@ test('sandbox resolves order-only transactions and aggregates partial refunds', 
 })
 
 test('missing fields retain evidence and never become zero', async t => {
-  const r = await check(t, { payments: [{ payment_status: 'paid', total: 1.5, order_id: 'ord_unknown' }] })
+  const r = await check(t, { payments: [{ mode: 'prod', payment_status: 'paid', total: 1.5, order_id: 'ord_unknown' }] })
   assert.equal(r.ok, false)
-  assert.equal(r.creem.paid[0].paidMinor, null)
-  assert.equal(r.creem.paid[0].checkoutId, null)
-  assert.ok(r.errors.length)
+  assert.equal(r.creem.paidCount, 0)
+  assert.equal(r.creem.paid.length, 0)
+  assert.ok(r.errors.some(e => e.includes('invalid paidMinor')))
+  assert.ok(r.errors.some(e => e.includes('missing checkoutId')))
+  assert.ok(r.errors.some(e => e.includes('missing currency')))
 })
 
 test('local-only order and missing event fail', async t => {
@@ -320,10 +323,16 @@ test('reject webhook from different store than product', async t => {
 
 test('CLI checks errors, registration, secret and mismatch independently of ok', () => {
   const healthy = { mode: 'prod', ok: true, errors: [], webhook: { registered: true, secretMatches: true },
-    mismatch: { webhookMissing: false, paidMissingLocally: [] } }
+    creem: { paidCount: 0, paid: [], refundedCount: 0, refunded: [], chargedBackCount: 0, chargedBack: [] },
+    mismatch: { webhookMissing: false, secretMismatch: false, paidMissingLocally: [], refundedMissingLocally: [],
+      localMissingInCreem: [], missingEvents: [], orphanEvents: [], paymentDifferences: [], refundDifferences: [],
+      amountMismatches: [], chargebacks: [], duplicatePayments: false } }
   for (const patch of [null, { ok: false }, { errors: ['failed'] }, { webhook: { registered: false, secretMatches: true } },
-    { webhook: { registered: true, secretMatches: false } }, { mismatch: { duplicatePayments: true } },
-    { mismatch: { paidMissingLocally: [{}] } }]) {
+    { webhook: { registered: true, secretMatches: false } }, { mismatch: { ...healthy.mismatch, duplicatePayments: true } },
+    { mismatch: { ...healthy.mismatch, paidMissingLocally: [{}] } },
+    { mismatch: { ...healthy.mismatch, amountMismatches: [{ checkoutId: 'ch_one' }] } },
+    { mismatch: { ...healthy.mismatch, chargebacks: [{ checkoutId: 'ch_one' }] } },
+    { creem: { paidCount: 1, paid: [], refundedCount: 0, refunded: [], chargedBackCount: 0, chargedBack: [] } }]) {
     const mock = 'globalThis.fetch = async () => Response.json(' + JSON.stringify({ ...healthy, ...patch }) + ')'
     const child = spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(mock),
       'scripts/verify-creem-reconciliation.mjs'], { env: { OPS_API_TOKEN: randomUUID() } })
@@ -386,3 +395,135 @@ test('sandbox without pinned store relies on active product and warns', async t 
   assert.ok(r.warnings.some(w => w.includes('沙箱')))
   assert.equal(r.webhook.secretMatches, true)
 })
+
+test('transaction query is filtered by our product id', async t => {
+  const urls = []
+  const r = await check(t, { urls })
+  const queries = urls.filter(u => u.startsWith('/v1/transactions/search'))
+  assert.equal(queries.length, 1)
+  assert.equal(queries[0].split('?').length, 2)
+  assert.ok(queries[0].includes('product_id=prod_mock'))
+  assert.ok(queries[0].includes('page_number=1'))
+  assert.ok(queries[0].includes('page_size=50'))
+  assert.equal(r.creem.productFilter.applied, true)
+  assert.equal(r.creem.productFilter.productId, 'prod_mock')
+  assert.equal(r.creem.productFilter.basis, 'request')
+  assert.match(r.creem.productFilter.note, /过滤/)
+})
+
+test('missing product id fails closed instead of reporting zero transactions', async t => {
+  const urls = []
+  const r = await check(t, { urls, noProductId: true })
+  assert.equal(r.ok, false)
+  assert.equal(r.creem, null)
+  assert.ok(r.errors.some(e => e.includes('Missing or invalid configured product ID')))
+  assert.equal(urls.filter(u => u.startsWith('/v1/transactions/search')).length, 0)
+})
+
+test('transaction without mode is skipped and never counted', async t => {
+  const r = await check(t, { payments: [{ ...paid, mode: undefined }, { ...paid, checkout_id: 'ch_two' }] })
+  assert.equal(r.creem.paidCount, 1)
+  assert.equal(r.creem.paid.length, 1)
+  assert.equal(r.creem.paid[0].checkoutId, 'ch_two')
+  assert.equal(r.creem.refundedCount, 0)
+  assert.ok(r.errors.some(e => e.includes('missing mode')))
+  assert.equal(r.ok, false)
+})
+
+test('transaction from another environment is skipped and never counted', async t => {
+  const r = await check(t, { payments: [{ ...paid, mode: 'test' }] })
+  assert.equal(r.creem.paidCount, 0)
+  assert.equal(r.creem.paid.length, 0)
+  assert.equal(r.creem.refundedCount, 0)
+  assert.equal(r.creem.chargedBackCount, 0)
+  assert.ok(r.errors.some(e => e.includes('mode mismatch')))
+  assert.equal(r.ok, false)
+})
+
+test('chargeback is counted separately and never as paid or refunded', async t => {
+  const r = await check(t, { payments: [{ ...paid, status: 'chargedBack', amount_paid: 990, refunded_amount: 0 }],
+    orders: [order], callbacks: events })
+  assert.equal(r.creem.chargedBackCount, 1)
+  assert.equal(r.creem.paidCount, 0)
+  assert.equal(r.creem.refundedCount, 0)
+  assert.equal(r.creem.chargedBack[0].checkoutId, 'ch_one')
+  assert.equal(r.creem.chargedBack[0].amountMinor, 990)
+  assert.equal(r.creem.chargedBack[0].amountSource, 'amount_paid')
+  assert.deepEqual(r.mismatch.paymentDifferences, [])
+  assert.deepEqual(r.mismatch.refundDifferences, [])
+  assert.deepEqual(r.mismatch.paidMissingLocally, [])
+  assert.deepEqual(r.mismatch.localMissingInCreem, [])
+  assert.equal(r.mismatch.chargebacks.length, 1)
+  assert.equal(r.mismatch.chargebacks[0].localOrder, true)
+  assert.ok(r.errors.includes('chargebacks'))
+  assert.equal(r.ok, false)
+})
+
+for (const status of ['chargedBack', 'chargeback', 'charged_back']) {
+  test('chargeback spelling ' + status + ' is recognised', async t => {
+    const r = await check(t, { payments: [{ ...paid, status }] })
+    assert.equal(r.creem.chargedBackCount, 1)
+    assert.equal(r.creem.paidCount, 0)
+    assert.equal(r.creem.refundedCount, 0)
+    assert.ok(!r.errors.some(e => e.includes('unknown status')))
+  })
+}
+
+test('chargeback without a local order is still surfaced', async t => {
+  const r = await check(t, { payments: [{ ...paid, status: 'chargedBack', checkout_id: 'ch_unknown' }] })
+  assert.equal(r.creem.chargedBackCount, 1)
+  assert.equal(r.mismatch.chargebacks.length, 1)
+  assert.equal(r.mismatch.chargebacks[0].localOrder, false)
+  assert.equal(r.ok, false)
+})
+
+test('transaction without a usable amount never enters the paid list', async t => {
+  const r = await check(t, { payments: [{ mode: 'prod', status: 'paid', order: 'ord_one', checkout_id: 'ch_one',
+    currency: 'USD', created_at: 1700000000 }] })
+  assert.equal(r.creem.paidCount, 0)
+  assert.equal(r.creem.paid.length, 0)
+  assert.equal(r.creem.refundedCount, 0)
+  assert.ok(r.errors.some(e => e.includes('invalid paidMinor')))
+  assert.deepEqual(r.mismatch.paidMissingLocally, [])
+  assert.equal(r.ok, false)
+})
+
+test('transaction with an unusable refund amount never enters the refunded list', async t => {
+  const r = await check(t, { payments: [{ ...paid, status: 'partialRefund', refunded_amount: 0 }] })
+  assert.equal(r.creem.paidCount, 1)
+  assert.equal(r.creem.refundedCount, 0)
+  assert.equal(r.creem.refunded.length, 0)
+  assert.ok(r.errors.some(e => e.includes('invalid refundedMinor')))
+})
+
+test('amount difference is reported separately from structural differences', async t => {
+  const r = await check(t, { payments: [{ ...paid, amount_paid: 1089 }], orders: [order], callbacks: events })
+  assert.equal(r.mismatch.amountMismatches.length, 1)
+  assert.equal(r.mismatch.amountMismatches[0].checkoutId, 'ch_one')
+  assert.equal(r.mismatch.amountMismatches[0].localPaidMinor, 990)
+  assert.equal(r.mismatch.amountMismatches[0].creemMinor, 1089)
+  assert.equal(r.mismatch.amountMismatches[0].source, 'amount_paid')
+  assert.deepEqual(r.mismatch.paymentDifferences, [])
+  assert.deepEqual(r.mismatch.paidMissingLocally, [])
+  assert.equal(r.ok, false)
+})
+
+test('gross amount difference keeps its Creem source field', async t => {
+  const r = await check(t, { payments: [{ ...paid, amount: 1089 }], orders: [order], callbacks: events })
+  assert.equal(r.mismatch.amountMismatches.length, 1)
+  assert.equal(r.mismatch.amountMismatches[0].source, 'amount')
+  assert.equal(r.mismatch.amountMismatches[0].creemMinor, 1089)
+  assert.deepEqual(r.mismatch.paymentDifferences, [])
+})
+
+for (const [name, pagination] of [
+  ['missing next_page', p => ({ ...p, next_page: undefined })],
+  ['missing prev_page', p => ({ ...p, prev_page: undefined })],
+]) {
+  test('fail closed on ' + name, async t => {
+    const r = await check(t, { pagination, payments: [{ ...paid }] })
+    assert.equal(r.ok, false)
+    assert.equal(r.creem, null)
+    assert.ok(r.errors.some(e => e.includes('pagination')))
+  })
+}
