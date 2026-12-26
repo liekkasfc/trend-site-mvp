@@ -62,7 +62,7 @@ async function signed(event) {
 
 const purchase = { id: 'evt_live_1', eventType: 'checkout.completed', object: {
   id: 'ch_live_1', mode: 'prod', status: 'completed', units: 1, request_id: 'automiora_live_1',
-  order: { id: 'ord_live_1', mode: 'prod', product: 'prod_planning_1', sub_total: 990, tax_amount: 100, amount: 1090, amount_paid: 1090, currency: 'USD', status: 'paid' },
+  order: { id: 'ord_live_1', mode: 'prod', transaction: 'tran_example', product: 'prod_planning_1', sub_total: 990, tax_amount: 100, amount: 1090, amount_paid: 1090, currency: 'USD', status: 'paid' },
   product: { id: 'prod_planning_1', status: 'active', price: 990, billing_type: 'onetime' }, customer: { email: 'synthetic@example.test' },
 } }
 
@@ -97,8 +97,9 @@ test('live checkout is disabled by default and verifies the 990-cent one-time pr
   } finally { globalThis.fetch = original }
 })
 
-test('signed production purchase is unique, isolated, reconciled and fully refunded access is revoked', async () => {
-  const { env, sqlite } = fixture()
+test('signed production purchase is unique, isolated, reconciled and fully refunded access is revoked', async t => {
+  const { env, sqlite, transaction } = returningBuyer(t)
+  transaction.amount = 1090
   const base = 'https://api.automiora.com'
   let emails = 0
   const send = async () => { emails++; return 'sent' }
@@ -156,8 +157,7 @@ function returningBuyer(t) {
   delete checkout.order.tax_amount
   delete checkout.order.amount_paid
   checkout.order.amount = 990
-  checkout.order.transaction = 'tran_example'
-  const transaction = { id: checkout.order.transaction, order: checkout.order.id, mode: 'prod', currency: 'USD', status: 'paid', refunded_amount: 0 }
+  const transaction = { amount: 990, id: checkout.order.transaction, order: checkout.order.id, mode: 'prod', currency: 'USD', status: 'paid', refunded_amount: 0 }
   const calls = []
   const upstream = {
     transaction: () => Response.json(transaction),
@@ -167,6 +167,7 @@ function returningBuyer(t) {
   t.mock.method(globalThis, 'fetch', async url => {
     const u = new URL(url)
     calls.push(u.pathname + u.search)
+    if (u.pathname === '/v1/products') return Response.json({ ...checkout.product, mode: 'prod', currency: 'USD' })
     if (u.pathname === '/v1/checkouts') return Response.json(checkout)
     if (u.pathname === '/v1/transactions') return upstream.transaction()
     if (u.pathname === '/v1/customers') return upstream.customer()
@@ -251,6 +252,7 @@ test('search checks every page and rejects incomplete metadata or duplicate tran
 test('existing webhook entitlement keeps its token and local refund wins', async t => {
   const { env, visit, rows, events, calls, sqlite } = returningBuyer(t)
   assert.equal((await handleCreemLiveWebhook(await signed(purchase), env, async () => 'sent', '')).status, 200)
+  calls.length = 0
   const before = rows()
   const result = await visit()
   assert.equal(result.status, 200)
@@ -385,7 +387,7 @@ test('invalid totals, payment, units or product fail both paths before writing',
     assert.equal((await notifyPurchase(buyer)).status, 422)
   }
   buyer.checkout.order = valid.order
-  for (const units of [undefined, 0, 2, '1']) {
+  for (const units of [null, 0, 2, '1']) {
     buyer.checkout.units = units
     await denied(buyer, 202)
     assert.equal((await notifyPurchase(buyer)).status, 422)
@@ -435,13 +437,99 @@ test('discount reduces due, not total, and requires manual handling even above 9
   assert.deepEqual(buyer.events(), [])
 })
 
-test('only an active one-time product qualifies on both paths', async t => {
+test('only a matching one-time product qualifies on both paths', async t => {
   const buyer = returningBuyer(t)
-  for (const patch of [{ status: 'archived' }, { billing_type: 'recurring' }, { id: undefined }]) {
+  for (const patch of [{ billing_type: 'recurring' }, { id: undefined }]) {
     buyer.checkout.product = { ...purchase.object.product, ...patch }
     await denied(buyer, 202)
     assert.equal((await notifyPurchase(buyer)).status, 422)
   }
   assert.deepEqual(buyer.rows(), [])
   assert.deepEqual(buyer.events(), [])
+})
+
+async function rejectBoth(buyer, status) {
+  await denied(buyer, status)
+  assert.equal((await notifyPurchase(buyer)).status, 422)
+  assert.deepEqual(buyer.rows(), [])
+  assert.deepEqual(buyer.events(), [])
+}
+
+test('one-cent or unverifiable transactions never create entitlements', async t => {
+  const buyer = returningBuyer(t)
+  for (const tx of [{ amount: 1, amount_paid: 1 }, { amount: 990, amount_paid: 1 }, { amount: 989 },
+    {}, { amount: 990, amount_paid: 0 }, { amount: 990.5 }, { amount: '990' }]) {
+    buyer.upstream.transaction = () => Response.json({ ...buyer.transaction, amount: undefined, ...tx })
+    await rejectBoth(buyer, 503)
+  }
+})
+
+test('transaction bounds allow different tax bases up to total plus tax', async t => {
+  const buyer = returningBuyer(t)
+  Object.assign(buyer.checkout.order, taxed)
+  buyer.transaction.amount_paid = 1189
+  await rejectBoth(buyer, 503)
+  buyer.transaction.amount_paid = 1188
+  assert.equal((await buyer.visit()).status, 200)
+  assert.equal((await notifyPurchase(buyer)).status, 200)
+  assertPayment(buyer, 1089, 'order.amount_paid')
+})
+
+test('search checks the last transaction on the second page before either insert', async t => {
+  const buyer = returningBuyer(t)
+  delete buyer.checkout.order.transaction
+  buyer.upstream.search = params => {
+    const page = Number(params.get('page_number'))
+    const items = page === 1 ? [buyer.transaction] : [
+      { ...buyer.transaction, id: 'tran_second' }, { ...buyer.transaction, id: 'tran_last', amount: 1 },
+    ]
+    return Response.json({ items, pagination: { total_records: 3, total_pages: 2, current_page: page,
+      prev_page: page === 1 ? null : 1, next_page: page === 1 ? 2 : null } })
+  }
+  await rejectBoth(buyer, 503)
+})
+
+test('discount ID alone blocks both paths even with no reported discount amount', async t => {
+  const buyer = returningBuyer(t)
+  buyer.checkout.order.discount = 'dis_example'
+  await rejectBoth(buyer, 202)
+  buyer.checkout.order.discount_amount = 0
+  await rejectBoth(buyer, 202)
+})
+
+test('missing units defaults to one for both paths', async t => {
+  const buyer = returningBuyer(t)
+  delete buyer.checkout.units
+  assert.equal((await buyer.visit()).status, 200)
+  assert.equal((await notifyPurchase(buyer)).status, 200)
+  assertPayment(buyer, 990, 'order.amount')
+})
+
+test('archived product remains deliverable after payment', async t => {
+  const buyer = returningBuyer(t)
+  buyer.checkout.product.status = 'archived'
+  assert.equal((await notifyPurchase(buyer)).status, 200)
+  assert.equal((await buyer.visit()).status, 200)
+  assertPayment(buyer, 990, 'order.amount')
+  buyer.calls.length = 0
+  assert.equal((await createCreemLiveCheckout(buyer.env)).status, 503)
+  assert.deepEqual(buyer.calls, ['/v1/products?product_id=' + buyer.checkout.product.id])
+})
+
+test('late webhook payment conflict preserves download and skips email', async t => {
+  const buyer = returningBuyer(t)
+  Object.assign(buyer.checkout.order, taxed)
+  assert.equal((await buyer.visit()).status, 200)
+  const before = buyer.rows()
+  buyer.checkout.order.amount_paid = 1080
+  buyer.transaction.amount_paid = 1080
+  let emails = 0
+  const request = await signed({ ...purchase, object: buyer.checkout })
+  const response = await handleCreemLiveWebhook(request, buyer.env, async () => { emails++; return 'sent' }, '')
+  assert.equal(response.status, 409)
+  assert.equal(emails, 0)
+  assert.deepEqual(buyer.rows(), before)
+  const token = before[0].delivery_token
+  const head = new Request('https://api.automiora.com/v1/creem-live/deliver/' + token, { method: 'HEAD' })
+  assert.equal((await deliverCreemLiveAsset(head, buyer.env, token)).status, 200)
 })

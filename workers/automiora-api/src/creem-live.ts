@@ -44,11 +44,10 @@ function verifiedPayment(checkout: RecordValue, checkoutId: string, env: CreemLi
   const orderId = id(order.id)
   const productId = id(product.id)
   if (!checkoutId || checkout.id !== checkoutId || checkout.mode !== 'prod' ||
-      checkout.status !== 'completed' || checkout.units !== 1 ||
+      checkout.status !== 'completed' || (checkout.units !== undefined && checkout.units !== 1) ||
       !orderId || order.mode !== 'prod' || order.status !== 'paid' || order.currency !== 'USD' ||
       productId !== env.CREEM_LIVE_PRODUCT_ID || order.product !== productId ||
-      product.price !== PLANNING_KIT_PRICE_MINOR || product.billing_type !== 'onetime' ||
-      product.status !== 'active') return null
+      product.price !== PLANNING_KIT_PRICE_MINOR || product.billing_type !== 'onetime') return null
 
   // Optional breakdown fields cross-check the catalog price. Discounted orders need manual review.
   const subtotal = order.sub_total
@@ -56,6 +55,7 @@ function verifiedPayment(checkout: RecordValue, checkoutId: string, env: CreemLi
   const amount = positiveMinor(order.amount)
   if (!amount || (subtotal !== undefined && subtotal !== PLANNING_KIT_PRICE_MINOR) ||
       (tax !== undefined && (typeof tax !== 'number' || !Number.isSafeInteger(tax) || tax < 0)) ||
+      (order.discount != null && order.discount !== '') ||
       (order.discount_amount !== undefined && order.discount_amount !== 0) ||
       (subtotal !== undefined && tax !== undefined && amount !== subtotal + tax)) return null
 
@@ -66,6 +66,7 @@ function verifiedPayment(checkout: RecordValue, checkoutId: string, env: CreemLi
   return {
     checkoutId, orderId, requestId: id(checkout.request_id) || null, productId,
     currency: 'USD', paidMinor, paidSource: 'order.' + source,
+    transaction: order.transaction, transactionLimit: amount + (tax ?? 0),
   }
 }
 
@@ -176,18 +177,21 @@ async function creemGet(env: CreemLiveEnv, path: string) {
   return record(await result.json())
 }
 
-function refundState(tx: RecordValue, orderId: string): 'blocked' | 'clear' | 'unknown' {
+function refundState(tx: RecordValue, orderId: string, transactionLimit: number): 'blocked' | 'clear' | 'unknown' {
   if (!id(tx.id) || tx.mode !== 'prod' || tx.order !== orderId || tx.currency !== 'USD' ||
       typeof tx.status !== 'string' || !TRANSACTION_STATUSES.has(tx.status)) return 'unknown'
   if (REFUNDED_TRANSACTION_STATUSES.has(tx.status) || positiveMinor(tx.refunded_amount)) return 'blocked'
+  const paid = positiveMinor(tx.amount_paid ?? tx.amount)
+  if (paid < PLANNING_KIT_PRICE_MINOR || paid > transactionLimit) return 'unknown'
   return tx.status === 'paid' && tx.refunded_amount === 0 ? 'clear' : 'unknown'
 }
 
-async function checkRefund(env: CreemLiveEnv, orderId: string, transaction: unknown) {
+async function checkRefund(env: CreemLiveEnv, payment: NonNullable<ReturnType<typeof verifiedPayment>>) {
+  const { orderId, transaction, transactionLimit } = payment
   if (transaction != null) {
     if (!id(transaction)) return 'unknown'
     const tx = await creemGet(env, 'transactions?transaction_id=' + id(transaction))
-    return tx.id === transaction ? refundState(tx, orderId) : 'unknown'
+    return tx.id === transaction ? refundState(tx, orderId, transactionLimit) : 'unknown'
   }
 
   const seen = new Set<string>()
@@ -207,7 +211,7 @@ async function checkRefund(env: CreemLiveEnv, orderId: string, transaction: unkn
         !Array.isArray(result.items) || !result.items.length || result.items.length > TRANSACTION_PAGE_SIZE) return 'unknown'
     for (const item of result.items) {
       const tx = record(item)
-      const state = refundState(tx, orderId)
+      const state = refundState(tx, orderId, transactionLimit)
       if (state !== 'clear') return state
       if (seen.has(id(tx.id))) return 'unknown'
       seen.add(id(tx.id))
@@ -251,7 +255,7 @@ export async function creemLiveSuccess(request: Request, env: CreemLiveEnv): Pro
   let saved = await lookup()
   if (!saved) {
     try {
-      const state = await checkRefund(env, payment.orderId, record(checkout.order).transaction)
+      const state = await checkRefund(env, payment)
       if (state === 'blocked') return successPage('This purchase has been refunded.', undefined, 410)
       if (state !== 'clear') return unavailable()
       const email = await checkoutEmail(env, checkout.customer)
@@ -299,6 +303,11 @@ async function completeCheckout(event: RecordValue, env: CreemLiveEnv, sendDeliv
   if (!payment || !EMAIL_RE.test(email)) {
     return response({ ok: false, error: 'Invalid production purchase.' }, 422)
   }
+  try {
+    if (await checkRefund(env, payment) !== 'clear') {
+      return response({ ok: false, error: 'Unverified production transaction.' }, 422)
+    }
+  } catch { return response({ ok: false, error: 'Transaction verification unavailable.' }, 503) }
   try {
     await insertPurchase(env, { ...payment, eventId: id(event.id), email, emailStatus: 'pending' })
   } catch { return response({ ok: false, error: 'Production order storage unavailable.' }, 503) }
