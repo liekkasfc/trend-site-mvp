@@ -61,8 +61,8 @@ async function signed(event) {
 }
 
 const purchase = { id: 'evt_live_1', eventType: 'checkout.completed', object: {
-  id: 'ch_live_1', mode: 'prod', status: 'completed', request_id: 'automiora_live_1',
-  order: { id: 'ord_live_1', product: 'prod_planning_1', amount: 990, amount_paid: 1090, currency: 'USD', status: 'paid' },
+  id: 'ch_live_1', mode: 'prod', status: 'completed', units: 1, request_id: 'automiora_live_1',
+  order: { id: 'ord_live_1', product: 'prod_planning_1', sub_total: 990, tax_amount: 100, amount: 1090, amount_paid: 1090, currency: 'USD', status: 'paid' },
   product: { id: 'prod_planning_1', price: 990, billing_type: 'onetime' }, customer: { email: 'synthetic@example.test' },
 } }
 
@@ -153,7 +153,9 @@ test('signed production purchase is unique, isolated, reconciled and fully refun
 function returningBuyer(t) {
   const { env, sqlite } = fixture()
   const checkout = structuredClone(purchase.object)
-  checkout.order.amount_paid = 990
+  delete checkout.order.tax_amount
+  delete checkout.order.amount_paid
+  checkout.order.amount = 990
   checkout.order.transaction = 'tran_example'
   const transaction = { id: checkout.order.transaction, order: checkout.order.id, mode: 'prod', currency: 'USD', status: 'paid', refunded_amount: 0 }
   const calls = []
@@ -314,4 +316,84 @@ test('invalid email or customer lookup failure denies recovery, valid customer I
   assert.equal((await buyer.visit()).status, 200)
   assert.equal(buyer.calls.at(-1), '/v1/customers?customer_id=cust_example')
   assert.equal(buyer.rows()[0].customer_email, 'buyer@example.test')
+})
+
+const taxed = { sub_total: 990, tax_amount: 99, amount: 1089, amount_paid: 1089, fx_currency: 'JPY' }
+
+async function notifyPurchase(buyer) {
+  const request = await signed({ ...purchase, object: buyer.checkout })
+  return handleCreemLiveWebhook(request, buyer.env, async () => 'sent', '')
+}
+
+function assertPayment(buyer, paid, source) {
+  assert.equal(buyer.rows().length, 1)
+  const [row] = buyer.rows()
+  assert.deepEqual([row.price_minor, row.paid_minor, row.paid_source, row.currency], [990, paid, source, 'USD'])
+}
+
+test('zero tax uses the reported payment', async t => {
+  const buyer = returningBuyer(t)
+  Object.assign(buyer.checkout.order, { tax_amount: 0, amount_paid: 990 })
+  assert.equal((await buyer.visit()).status, 200)
+  assertPayment(buyer, 990, 'order.amount_paid')
+})
+
+test('taxed return and late webhook agree on gross payment and keep the same link', async t => {
+  const buyer = returningBuyer(t)
+  Object.assign(buyer.checkout.order, taxed)
+  const result = await buyer.visit()
+  assert.equal(result.status, 200)
+  assertPayment(buyer, 1089, 'order.amount_paid')
+  const token = buyer.rows()[0].delivery_token
+  assert.ok((await result.text()).includes(token))
+  assert.equal((await notifyPurchase(buyer)).status, 200)
+  assertPayment(buyer, 1089, 'order.amount_paid')
+  assert.equal(buyer.rows()[0].delivery_token, token)
+  assert.equal(buyer.rows()[0].email_status, 'sent')
+})
+
+test('taxed webhook can create the same entitlement before the return', async t => {
+  const buyer = returningBuyer(t)
+  Object.assign(buyer.checkout.order, taxed)
+  assert.equal((await notifyPurchase(buyer)).status, 200)
+  assertPayment(buyer, 1089, 'order.amount_paid')
+  assert.equal((await buyer.visit()).status, 200)
+})
+
+test('taxed payment falls back to order amount only when payment is absent', async t => {
+  const buyer = returningBuyer(t)
+  Object.assign(buyer.checkout.order, { tax_amount: 99, discount_amount: 9, amount: 1080 })
+  assert.equal((await buyer.visit()).status, 200)
+  assertPayment(buyer, 1080, 'order.amount')
+  assert.equal((await notifyPurchase(buyer)).status, 200)
+})
+
+test('invalid totals, payment, units or product fail both paths before writing', async t => {
+  const buyer = returningBuyer(t)
+  const valid = structuredClone(buyer.checkout)
+  for (const patch of [
+    { amount: 1088 }, { sub_total: 989, amount: 1088 }, { sub_total: undefined },
+    { discount_amount: 100, amount: 989 }, { amount_paid: 989 }, { amount_paid: 0 },
+    { amount_paid: '1089' }, { tax_amount: -1, amount: 989 }, { discount_amount: -1, amount: 1090 },
+    { tax_amount: 99.5, discount_amount: 0.5 }, { currency: 'EUR' }, { product: 'other' }, { product: undefined },
+  ]) {
+    buyer.checkout.order = { ...valid.order, ...taxed, ...patch }
+    await denied(buyer, 202)
+    assert.equal((await notifyPurchase(buyer)).status, 422)
+  }
+  buyer.checkout.order = valid.order
+  for (const units of [undefined, 0, 2, '1']) {
+    buyer.checkout.units = units
+    await denied(buyer, 202)
+    assert.equal((await notifyPurchase(buyer)).status, 422)
+  }
+  assert.deepEqual(buyer.rows(), [])
+  assert.deepEqual(buyer.events(), [])
+})
+
+test('taxed refunded return cannot recover a download', async t => {
+  const buyer = returningBuyer(t)
+  Object.assign(buyer.checkout.order, taxed)
+  buyer.transaction.status = 'refunded'
+  await denied(buyer, 410)
 })
