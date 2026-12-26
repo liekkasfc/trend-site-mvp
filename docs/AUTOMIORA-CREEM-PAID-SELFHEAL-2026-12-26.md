@@ -14,9 +14,15 @@
 
 ## 含税订单与收入口径
 
-成功页和 checkout.completed 都要求 units 为 1，订单和结账商品均匹配配置，product.price 与 order.sub_total 均为 990 美分，订单币种为 USD。fx_* 只供参考，不参与换算。税额和折扣额必须是非负整数，缺失按零处理。要求 `amount = sub_total + tax_amount - discount_amount`，订单总额与实际付款均不得低于 990 美分。算术不符或实付不足时，成功页返回 202，回调返回 422，不新增权益。本商品当前不支持折后实付 < 990 的订单，需人工处理。
+成功页与 checkout.completed 共用同一校验。checkout 必须为已完成的生产单，数量为 1，订单必须为生产环境已付款的 USD 订单，订单 ID 有效。商品必须处于 active 状态、一次性计费，商品 ID 与订单及配置一致。税前价以 product.price 等于 990 美分为准，fx_* 不参与换算。
 
-两条路径均优先采用 order.amount_paid，缺失时采用 order.amount，paid_source 标明来源。以日本买家小计 990、税额 99 美分为例，paid_minor 记录含税实付 1089，price_minor 仍取数据库默认值 990。代收代缴的税款不计入商品收入。核算收入和利润时以税前商品价 990 为基础，另计折扣、退款和成本，不能把 1089 当作收入。相同实付的迟到回调可正常领取邮件任务，不会因含税产生 409。若两次上游返回的实付确实不同，仍会触发冲突检查，需人工对账。
+[Creem 的订单定义](https://docs.creem.io/api-reference/endpoint/get-checkout.md)中，sub_total、amount_paid、amount_due、tax_amount 和 discount_amount 均非必填。缺失本身不会导致拒单。两条路径采用以下规则。
+
+- amount 必须是正安全整数。提供 sub_total 时必须等于 990。提供 tax_amount 时必须是非负安全整数。两者齐全时校验 `amount = sub_total + tax_amount`，任一缺失就跳过该等式。
+- 折扣从应付额扣除。仅接受 discount_amount 缺失或为零。当前数据库约束固定 price_minor 为 990，无法准确记录折后净价，因此有折扣的订单一律拒绝，需人工处理，即使含税实付仍达到 990。
+- 优先采用 order.amount_paid，缺失时采用 order.amount_due，两者都缺失才采用 order.amount。paid_source 记录实际来源，paid_minor 必须是介于 990 和 amount 之间的安全整数，含两端。零或无效实付不得回退。校验失败时成功页返回 202，回调返回 422，不新增权益。transaction 缺失时仍须按订单查交易，无法确认退款状态返回 503。
+
+以日本买家小计 990、税额 99 美分为例，paid_minor 记录含税实付 1089，price_minor 仍取数据库默认值 990。利润与收入口径是税前净价 990，税是代收代缴不进收入。实际利润还需扣除成本和退款。相同实付的迟到回调可正常领取邮件任务。若两次上游返回的实付确实不同，仍会触发冲突检查，需人工对账。
 
 ## 主人仍需处理
 

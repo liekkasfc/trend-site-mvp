@@ -62,8 +62,8 @@ async function signed(event) {
 
 const purchase = { id: 'evt_live_1', eventType: 'checkout.completed', object: {
   id: 'ch_live_1', mode: 'prod', status: 'completed', units: 1, request_id: 'automiora_live_1',
-  order: { id: 'ord_live_1', product: 'prod_planning_1', sub_total: 990, tax_amount: 100, amount: 1090, amount_paid: 1090, currency: 'USD', status: 'paid' },
-  product: { id: 'prod_planning_1', price: 990, billing_type: 'onetime' }, customer: { email: 'synthetic@example.test' },
+  order: { id: 'ord_live_1', mode: 'prod', product: 'prod_planning_1', sub_total: 990, tax_amount: 100, amount: 1090, amount_paid: 1090, currency: 'USD', status: 'paid' },
+  product: { id: 'prod_planning_1', status: 'active', price: 990, billing_type: 'onetime' }, customer: { email: 'synthetic@example.test' },
 } }
 
 test('schema remains idempotent and production rows cannot enter the test ledger', () => {
@@ -362,9 +362,9 @@ test('taxed webhook can create the same entitlement before the return', async t 
 
 test('taxed payment falls back to order amount only when payment is absent', async t => {
   const buyer = returningBuyer(t)
-  Object.assign(buyer.checkout.order, { tax_amount: 99, discount_amount: 9, amount: 1080 })
+  Object.assign(buyer.checkout.order, { tax_amount: 99, amount: 1089 })
   assert.equal((await buyer.visit()).status, 200)
-  assertPayment(buyer, 1080, 'order.amount')
+  assertPayment(buyer, 1089, 'order.amount')
   assert.equal((await notifyPurchase(buyer)).status, 200)
 })
 
@@ -372,10 +372,13 @@ test('invalid totals, payment, units or product fail both paths before writing',
   const buyer = returningBuyer(t)
   const valid = structuredClone(buyer.checkout)
   for (const patch of [
-    { amount: 1088 }, { sub_total: 989, amount: 1088 }, { sub_total: undefined },
-    { discount_amount: 100, amount: 989 }, { amount_paid: 989 }, { amount_paid: 0 },
-    { amount_paid: '1089' }, { tax_amount: -1, amount: 989 }, { discount_amount: -1, amount: 1090 },
-    { tax_amount: 99.5, discount_amount: 0.5 }, { currency: 'EUR' }, { product: 'other' }, { product: undefined },
+    { amount: 1088, amount_paid: 1088 }, { sub_total: 989, amount: 1088, amount_paid: 1088 },
+    { amount: undefined }, { amount: 1089.5, tax_amount: undefined }, { amount: Number.MAX_SAFE_INTEGER + 1 },
+    { amount_paid: 989 }, { amount_paid: 1090 }, { amount_paid: 0 }, { amount_paid: '1089' },
+    { amount_paid: undefined, amount_due: 0 }, { amount_paid: undefined, amount_due: 1090 },
+    { tax_amount: -1, sub_total: undefined }, { tax_amount: 99.5, sub_total: undefined },
+    { discount_amount: -1 }, { discount_amount: 0.5 }, { discount_amount: 100, amount_paid: 989 },
+    { currency: 'EUR' }, { product: 'other' }, { product: undefined }, { id: '' }, { mode: 'test' },
   ]) {
     buyer.checkout.order = { ...valid.order, ...taxed, ...patch }
     await denied(buyer, 202)
@@ -396,4 +399,49 @@ test('taxed refunded return cannot recover a download', async t => {
   Object.assign(buyer.checkout.order, taxed)
   buyer.transaction.status = 'refunded'
   await denied(buyer, 410)
+})
+
+test('missing subtotal permits a taxed payment on both paths', async t => {
+  const buyer = returningBuyer(t)
+  Object.assign(buyer.checkout.order, taxed)
+  delete buyer.checkout.order.sub_total
+  assert.equal((await buyer.visit()).status, 200)
+  assertPayment(buyer, 1089, 'order.amount_paid')
+  assert.equal((await notifyPurchase(buyer)).status, 200)
+})
+
+test('missing payment uses amount due before total even without tax details', async t => {
+  const buyer = returningBuyer(t)
+  Object.assign(buyer.checkout.order, { amount: 1089, amount_due: 1080 })
+  assert.equal((await notifyPurchase(buyer)).status, 200)
+  assertPayment(buyer, 1080, 'order.amount_due')
+  assert.equal((await buyer.visit()).status, 200)
+})
+
+test('explicit payment takes precedence over due and total', async t => {
+  const buyer = returningBuyer(t)
+  Object.assign(buyer.checkout.order, { ...taxed, amount_due: 1080, amount_paid: 1070, discount_amount: 0 })
+  assert.equal((await buyer.visit()).status, 200)
+  assertPayment(buyer, 1070, 'order.amount_paid')
+  assert.equal((await notifyPurchase(buyer)).status, 200)
+})
+
+test('discount reduces due, not total, and requires manual handling even above 990', async t => {
+  const buyer = returningBuyer(t)
+  Object.assign(buyer.checkout.order, { ...taxed, discount_amount: 9, amount: 1089, amount_due: 1080, amount_paid: 1080 })
+  await denied(buyer, 202)
+  assert.equal((await notifyPurchase(buyer)).status, 422)
+  assert.deepEqual(buyer.rows(), [])
+  assert.deepEqual(buyer.events(), [])
+})
+
+test('only an active one-time product qualifies on both paths', async t => {
+  const buyer = returningBuyer(t)
+  for (const patch of [{ status: 'archived' }, { billing_type: 'recurring' }, { id: undefined }]) {
+    buyer.checkout.product = { ...purchase.object.product, ...patch }
+    await denied(buyer, 202)
+    assert.equal((await notifyPurchase(buyer)).status, 422)
+  }
+  assert.deepEqual(buyer.rows(), [])
+  assert.deepEqual(buyer.events(), [])
 })

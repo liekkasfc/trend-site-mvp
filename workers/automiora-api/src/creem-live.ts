@@ -38,19 +38,35 @@ function positiveMinor(value: unknown): number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : 0
 }
 
-function verifiedPayment(order: RecordValue) {
-  const tax = order.tax_amount ?? 0
-  const discount = order.discount_amount ?? 0
-  if (order.sub_total !== PLANNING_KIT_PRICE_MINOR ||
-      typeof tax !== 'number' || !Number.isSafeInteger(tax) || tax < 0 ||
-      typeof discount !== 'number' || !Number.isSafeInteger(discount) || discount < 0 ||
-      !Number.isSafeInteger(order.sub_total + tax) ||
-      order.amount !== order.sub_total + tax - discount || order.amount < PLANNING_KIT_PRICE_MINOR) return null
+function verifiedPayment(checkout: RecordValue, checkoutId: string, env: CreemLiveEnv) {
+  const product = record(checkout.product)
+  const order = record(checkout.order)
+  const orderId = id(order.id)
+  const productId = id(product.id)
+  if (!checkoutId || checkout.id !== checkoutId || checkout.mode !== 'prod' ||
+      checkout.status !== 'completed' || checkout.units !== 1 ||
+      !orderId || order.mode !== 'prod' || order.status !== 'paid' || order.currency !== 'USD' ||
+      productId !== env.CREEM_LIVE_PRODUCT_ID || order.product !== productId ||
+      product.price !== PLANNING_KIT_PRICE_MINOR || product.billing_type !== 'onetime' ||
+      product.status !== 'active') return null
 
-  // Explicit zero or malformed payments must not fall back to the order total.
-  const paidMinor = positiveMinor(order.amount_paid ?? order.amount)
-  if (paidMinor < PLANNING_KIT_PRICE_MINOR) return null
-  return { paidMinor, paidSource: order.amount_paid == null ? 'order.amount' : 'order.amount_paid' }
+  // Optional breakdown fields cross-check the catalog price. Discounted orders need manual review.
+  const subtotal = order.sub_total
+  const tax = order.tax_amount
+  const amount = positiveMinor(order.amount)
+  if (!amount || (subtotal !== undefined && subtotal !== PLANNING_KIT_PRICE_MINOR) ||
+      (tax !== undefined && (typeof tax !== 'number' || !Number.isSafeInteger(tax) || tax < 0)) ||
+      (order.discount_amount !== undefined && order.discount_amount !== 0) ||
+      (subtotal !== undefined && tax !== undefined && amount !== subtotal + tax)) return null
+
+  // Never fall back from a reported zero or malformed payment.
+  const source = order.amount_paid != null ? 'amount_paid' : order.amount_due != null ? 'amount_due' : 'amount'
+  const paidMinor = positiveMinor(order[source])
+  if (paidMinor < PLANNING_KIT_PRICE_MINOR || paidMinor > amount) return null
+  return {
+    checkoutId, orderId, requestId: id(checkout.request_id) || null, productId,
+    currency: 'USD', paidMinor, paidSource: 'order.' + source,
+  }
 }
 
 function trustedCheckoutUrl(url: URL, productId: string, checkoutId: string): boolean {
@@ -228,37 +244,26 @@ export async function creemLiveSuccess(request: Request, env: CreemLiveEnv): Pro
   const unavailable = () => successPage('Payment verification is temporarily unavailable.', undefined, 503)
   let checkout: RecordValue
   try { checkout = await creemGet(env, 'checkouts?checkout_id=' + checkoutId) } catch { return unavailable() }
-  const order = record(checkout.order)
-  const product = record(checkout.product)
-  const productId = id(product.id || checkout.product)
-  const payment = verifiedPayment(order)
-  if (checkout.id !== checkoutId || checkout.units !== 1 || checkout.mode !== 'prod' || checkout.status !== 'completed' ||
-      order.status !== 'paid' || productId !== env.CREEM_LIVE_PRODUCT_ID ||
-      order.product !== productId || product.price !== PLANNING_KIT_PRICE_MINOR || !payment || order.currency !== 'USD') {
-    return successPage('Payment is not complete yet.', undefined, 202)
-  }
+  const payment = verifiedPayment(checkout, checkoutId, env)
+  if (!payment) return successPage('Payment is not complete yet.', undefined, 202)
   const lookup = () => env.DB.prepare('select * from creem_live_orders where checkout_id = ?')
     .bind(checkoutId).first<Record<string, string | number>>()
   let saved = await lookup()
   if (!saved) {
-    const orderId = id(order.id)
-    if (!orderId) return unavailable()
     try {
-      const state = await checkRefund(env, orderId, order.transaction)
+      const state = await checkRefund(env, payment.orderId, record(checkout.order).transaction)
       if (state === 'blocked') return successPage('This purchase has been refunded.', undefined, 410)
       if (state !== 'clear') return unavailable()
       const email = await checkoutEmail(env, checkout.customer)
       if (!email) return unavailable()
       await insertPurchase(env, {
-        eventId: 'success_selfheal_' + checkoutId, checkoutId, orderId, requestId: id(checkout.request_id) || null,
-        productId, email, currency: 'USD', ...payment,
-        emailStatus: 'not_configured',
+        ...payment, eventId: 'success_selfheal_' + checkoutId, email, emailStatus: 'not_configured',
       })
       saved = await lookup()
       if (!saved || saved.currency !== 'USD' || saved.paid_minor !== payment.paidMinor) return unavailable()
     } catch { return unavailable() }
   }
-  if (!saved || saved.order_id !== id(order.id) || saved.product_id !== productId) {
+  if (!saved || saved.order_id !== payment.orderId || saved.product_id !== payment.productId) {
     return successPage('Payment is being processed. Refresh this page shortly.', undefined, 202)
   }
   if (saved.status === 'refunded') return successPage('This purchase has been refunded.', undefined, 410)
@@ -287,30 +292,19 @@ export async function handleCreemLiveWebhook(
 
 async function completeCheckout(event: RecordValue, env: CreemLiveEnv, sendDelivery: DeliverySender, deliveryBaseUrl: string): Promise<Response> {
   const checkout = record(event.object)
-  const order = record(checkout.order)
-  const product = record(checkout.product)
-  const customer = record(checkout.customer)
   const checkoutId = id(checkout.id)
-  const orderId = id(order.id)
-  const productId = id(product.id)
+  const customer = record(checkout.customer)
   const email = typeof customer.email === 'string' ? customer.email.trim().toLowerCase() : ''
-  const currency = order.currency
-  const payment = verifiedPayment(order)
-  if (checkout.mode !== 'prod' || checkout.units !== 1 || checkout.status !== 'completed' || order.status !== 'paid' ||
-      product.billing_type !== 'onetime' || product.price !== PLANNING_KIT_PRICE_MINOR ||
-      !payment || currency !== 'USD' ||
-      !checkoutId || !orderId || productId !== env.CREEM_LIVE_PRODUCT_ID ||
-      order.product !== productId || !EMAIL_RE.test(email)) {
+  const payment = verifiedPayment(checkout, checkoutId, env)
+  if (!payment || !EMAIL_RE.test(email)) {
     return response({ ok: false, error: 'Invalid production purchase.' }, 422)
   }
   try {
-    await insertPurchase(env, {
-      eventId: id(event.id), checkoutId, orderId, requestId: id(checkout.request_id) || null,
-      productId, email, currency, ...payment, emailStatus: 'pending',
-    })
+    await insertPurchase(env, { ...payment, eventId: id(event.id), email, emailStatus: 'pending' })
   } catch { return response({ ok: false, error: 'Production order storage unavailable.' }, 503) }
   const saved = await env.DB.prepare('select * from creem_live_orders where checkout_id = ?').bind(checkoutId).first<Record<string, string | number>>()
-  if (!saved || saved.order_id !== orderId || saved.product_id !== productId || saved.currency !== currency || saved.paid_minor !== payment.paidMinor) {
+  if (!saved || saved.order_id !== payment.orderId || saved.product_id !== payment.productId ||
+      saved.currency !== payment.currency || saved.paid_minor !== payment.paidMinor) {
     return response({ ok: false, error: 'Production order conflict.' }, 409)
   }
   // Claim email once; duplicate webhooks retain the original entitlement token.
