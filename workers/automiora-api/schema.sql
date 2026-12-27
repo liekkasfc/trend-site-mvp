@@ -128,3 +128,86 @@ create table if not exists commercial_events (
 create index if not exists idx_commercial_events_entity on commercial_events(entity_type, entity_id, created_at desc);
 create index if not exists idx_commercial_events_site_asset on commercial_events(site_slug, asset_slug, created_at desc);
 create index if not exists idx_commercial_events_event_type on commercial_events(event_type, created_at desc);
+
+-- Creem Test Mode is an isolated ledger. Never include these rows in live commercial totals.
+create table if not exists creem_test_orders (
+  checkout_id text primary key,
+  order_id text not null unique,
+  request_id text,
+  product_id text not null,
+  customer_email text not null,
+  currency text not null,
+  paid_minor integer not null check (paid_minor > 0),
+  paid_source text not null,
+  refunded_minor integer not null default 0,
+  status text not null default 'paid',
+  delivery_token text not null unique,
+  r2_object_key text not null,
+  asset_slug text not null,
+  delivery_count integer not null default 0,
+  delivered_at text,
+  email_status text not null default 'pending',
+  created_at text not null,
+  updated_at text not null
+);
+
+create table if not exists creem_test_events (
+  event_id text primary key,
+  event_type text not null,
+  object_id text not null,
+  created_at text not null
+);
+
+create table if not exists creem_test_refunds (
+  refund_id text primary key,
+  event_id text not null unique,
+  checkout_id text not null references creem_test_orders(checkout_id),
+  transaction_id text not null,
+  amount_minor integer not null check (amount_minor > 0),
+  currency text not null,
+  created_at text not null
+);
+
+create index if not exists idx_creem_test_refunds_checkout on creem_test_refunds(checkout_id);
+
+-- Candidate production ledger. It is never read by the Test Mode routes or legacy commercial reports.
+create table if not exists creem_live_orders (
+  checkout_id text primary key,
+  order_id text not null unique,
+  request_id text,
+  product_id text not null,
+  customer_email text not null,
+  currency text not null check (currency = 'USD'),
+  price_minor integer not null default 990 check (price_minor = 990),
+  paid_minor integer not null check (paid_minor >= 990),
+  paid_source text not null,
+  refunded_minor integer not null default 0 check (refunded_minor >= 0 and refunded_minor <= paid_minor),
+  status text not null default 'paid',
+  delivery_token text not null unique,
+  r2_object_key text not null,
+  asset_slug text not null,
+  delivery_count integer not null default 0,
+  delivered_at text,
+  email_status text not null default 'pending',
+  created_at text not null,
+  updated_at text not null
+);
+
+create table if not exists creem_live_events (
+  event_id text primary key,
+  event_type text not null,
+  object_id text not null,
+  created_at text not null
+);
+
+create table if not exists creem_live_refunds (
+  refund_id text primary key,
+  event_id text not null unique,
+  checkout_id text not null references creem_live_orders(checkout_id),
+  transaction_id text not null,
+  amount_minor integer not null check (amount_minor > 0),
+  currency text not null check (currency = 'USD'),
+  created_at text not null
+);
+
+create index if not exists idx_creem_live_refunds_checkout on creem_live_refunds(checkout_id);

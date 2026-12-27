@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import { test } from 'node:test'
+import worker from '../workers/automiora-api/src/index.ts'
+import { createCreemLiveCheckout, handleCreemLiveWebhook, deliverCreemLiveAsset, creemLiveSummary } from '../workers/automiora-api/src/creem-live.ts'
+
+const schema = readFileSync(new URL('../workers/automiora-api/schema.sql', import.meta.url), 'utf8')
+
+function database() {
+  const sqlite = new DatabaseSync(':memory:')
+  sqlite.exec(schema)
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            run: async () => ({ meta: { changes: Number(sqlite.prepare(sql).run(...values).changes) } }),
+            first: async () => sqlite.prepare(sql).get(...values) ?? null,
+            all: async () => ({ results: sqlite.prepare(sql).all(...values) }),
+            execute: () => sqlite.prepare(sql).run(...values),
+          }
+        },
+        all: async () => ({ results: sqlite.prepare(sql).all() }),
+      }
+    },
+    async batch(statements) {
+      sqlite.exec('begin')
+      try {
+        const results = statements.map(statement => statement.execute())
+        sqlite.exec('commit')
+        return results.map(result => ({ meta: { changes: Number(result.changes) } }))
+      } catch (error) {
+        sqlite.exec('rollback')
+        throw error
+      }
+    },
+  }
+  return { sqlite, db }
+}
+
+function fixture() {
+  const { sqlite, db } = database()
+  const env = {
+    DB: db, ASSET_BUCKET: { get: async () => ({ size: 4, body: 'pack' }) },
+    CREEM_LIVE_ENABLED: 'true', CREEM_LIVE_API_KEY: 'synthetic-live-key',
+    CREEM_LIVE_WEBHOOK_SECRET: 'synthetic-live-secret', CREEM_LIVE_PRODUCT_ID: 'prod_planning_1',
+    CREEM_LIVE_R2_OBJECT_KEY: 'products/Automiora-SaaS-Demo-Planning-Kit-v1.zip',
+    CREEM_LIVE_ASSET_SLUG: 'saas-demo-planning-kit',
+    CREEM_LIVE_SUCCESS_URL: 'https://api.automiora.com/v1/creem-live/success',
+    OPS_API_TOKEN: 'synthetic-ops-token',
+  }
+  return { env, sqlite }
+}
+
+async function signed(event) {
+  const body = JSON.stringify(event)
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('synthetic-live-secret'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const signature = [...new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body)))].map(byte => byte.toString(16).padStart(2, '0')).join('')
+  return new Request('https://api.automiora.com/v1/creem-live/webhook', { method: 'POST', headers: { 'creem-signature': signature }, body })
+}
+
+const purchase = { id: 'evt_live_1', eventType: 'checkout.completed', object: {
+  id: 'ch_live_1', mode: 'prod', status: 'completed', request_id: 'automiora_live_1',
+  order: { id: 'ord_live_1', product: 'prod_planning_1', amount: 990, amount_paid: 1090, currency: 'USD', status: 'paid' },
+  product: { id: 'prod_planning_1', price: 990, billing_type: 'onetime' }, customer: { email: 'synthetic@example.test' },
+} }
+
+test('schema remains idempotent and production rows cannot enter the test ledger', () => {
+  const { sqlite } = database()
+  sqlite.exec("insert into creem_test_events values ('evt_test', 'ignored', 'object', '2026-01-01')")
+  sqlite.exec(schema)
+  assert.equal(sqlite.prepare('select count(*) as n from creem_test_events').get().n, 1)
+  assert.equal(sqlite.prepare('select count(*) as n from creem_live_events').get().n, 0)
+})
+
+test('live checkout is disabled by default and verifies the 990-cent one-time product before creating checkout', async () => {
+  const { env } = fixture()
+  assert.equal((await createCreemLiveCheckout({ ...env, CREEM_LIVE_ENABLED: 'false' })).status, 503)
+  assert.equal((await worker.fetch(new Request('https://api.automiora.com/v1/ops/creem-live/summary'), env)).status, 401)
+  const original = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options })
+    if (url.includes('/products?')) return Response.json({ id: 'prod_planning_1', mode: 'prod', status: 'active', billing_type: 'onetime', currency: 'USD', price: 990 })
+    return Response.json({ id: 'ch_live_1', mode: 'prod', units: 1, product: 'prod_planning_1', checkout_url: 'https://checkout.creem.io/ch_live_1' })
+  }
+  try {
+    const result = await createCreemLiveCheckout(env)
+    assert.equal(result.status, 200)
+    assert.equal(calls[0].url, 'https://api.creem.io/v1/products?product_id=prod_planning_1')
+    assert.equal(calls[1].url, 'https://api.creem.io/v1/checkouts')
+    assert.equal(JSON.parse(calls[1].options.body).product_id, 'prod_planning_1')
+    calls.length = 0
+    globalThis.fetch = async () => Response.json({ id: 'prod_planning_1', mode: 'prod', status: 'active', billing_type: 'onetime', currency: 'USD', price: 1000 })
+    assert.equal((await createCreemLiveCheckout(env)).status, 503)
+  } finally { globalThis.fetch = original }
+})
+
+test('signed production purchase is unique, isolated, reconciled and fully refunded access is revoked', async () => {
+  const { env, sqlite } = fixture()
+  const base = 'https://api.automiora.com'
+  let emails = 0
+  const send = async () => { emails++; return 'sent' }
+  const unsigned = new Request(`${base}/v1/creem-live/webhook`, { method: 'POST', body: JSON.stringify(purchase) })
+  assert.equal((await handleCreemLiveWebhook(unsigned, env, send, base)).status, 401)
+  const wrongPrice = structuredClone(purchase)
+  wrongPrice.object.product.price = 999
+  assert.equal((await handleCreemLiveWebhook(await signed(wrongPrice), env, send, base)).status, 422)
+  const wrongOrderAmount = structuredClone(purchase)
+  wrongOrderAmount.object.order.amount = 999
+  assert.equal((await handleCreemLiveWebhook(await signed(wrongOrderAmount), env, send, base)).status, 422)
+  const testMode = structuredClone(purchase)
+  testMode.object.mode = 'test'
+  assert.equal((await handleCreemLiveWebhook(await signed(testMode), env, send, base)).status, 422)
+  assert.equal((await handleCreemLiveWebhook(await signed(purchase), env, send, base)).status, 200)
+  assert.equal((await handleCreemLiveWebhook(await signed(purchase), env, send, base)).status, 200)
+  const row = sqlite.prepare('select * from creem_live_orders').get()
+  assert.equal(row.price_minor, 990)
+  assert.equal(row.paid_minor, 1090)
+  assert.equal(row.paid_source, 'order.amount_paid')
+  assert.equal(emails, 1)
+  assert.equal(sqlite.prepare('select count(*) as n from creem_live_orders').get().n, 1)
+  assert.equal(sqlite.prepare('select count(*) as n from creem_test_orders').get().n, 0)
+  assert.equal(sqlite.prepare('select count(*) as n from commercial_events').get().n, 0)
+  const head = await deliverCreemLiveAsset(new Request(`${base}/v1/creem-live/deliver/${row.delivery_token}`, { method: 'HEAD' }), env, row.delivery_token)
+  assert.equal(head.status, 200)
+  assert.equal(head.headers.get('content-type'), 'application/zip')
+  assert.equal(sqlite.prepare('select delivery_count from creem_live_orders').get().delivery_count, 0)
+  assert.equal((await deliverCreemLiveAsset(new Request(`${base}/v1/creem-live/deliver/${row.delivery_token}`), env, row.delivery_token)).status, 200)
+  const original = globalThis.fetch
+  globalThis.fetch = async () => Response.json({ id: 'tran_live_1', mode: 'prod', order: 'ord_live_1', currency: 'USD' })
+  try {
+    const refund = { id: 'evt_refund_live_1', eventType: 'refund.created', object: {
+      id: 'ref_live_1', status: 'succeeded', refund_amount: 1090, refund_currency: 'USD', transaction: { id: 'tran_live_1' },
+    } }
+    assert.equal((await handleCreemLiveWebhook(await signed(refund), env, send, base)).status, 200)
+    assert.equal((await handleCreemLiveWebhook(await signed(refund), env, send, base)).status, 200)
+    assert.equal(sqlite.prepare('select count(*) as n from creem_live_refunds').get().n, 1)
+    assert.equal(sqlite.prepare('select status from creem_live_orders').get().status, 'refunded')
+    assert.equal((await deliverCreemLiveAsset(new Request(`${base}/v1/creem-live/deliver/${row.delivery_token}`), env, row.delivery_token)).status, 410)
+    assert.equal((await deliverCreemLiveAsset(new Request(`${base}/v1/creem-live/deliver/${row.delivery_token}`, { method: 'HEAD' }), env, row.delivery_token)).status, 410)
+    const extraRefund = structuredClone(refund)
+    extraRefund.id = 'evt_refund_live_2'
+    extraRefund.object.id = 'ref_live_2'
+    assert.equal((await handleCreemLiveWebhook(await signed(extraRefund), env, send, base)).status, 409)
+    assert.equal(sqlite.prepare('select count(*) as n from creem_live_refunds').get().n, 1)
+    const totals = (await (await creemLiveSummary(env)).json()).totals[0]
+    assert.deepEqual([totals.paid_minor, totals.refunded_minor, totals.net_minor], [1090, 1090, 0])
+  } finally { globalThis.fetch = original }
+})

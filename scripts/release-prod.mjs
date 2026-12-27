@@ -138,6 +138,7 @@ async function main() {
     ...(skipPipeline ? [] : [['pipeline', ['pnpm', ['run', 'pipeline']]]]),
     ['seo:indexnow:init', ['pnpm', ['run', 'seo:indexnow:init']]],
     ...(skipBuild ? [] : [['build', ['pnpm', ['run', 'build']]]]),
+    ['pages:build', ['pnpm', ['run', 'pages:build']]],
     ['worker:r2:sync', ['pnpm', ['run', 'worker:r2:sync']]],
     ['worker:d1:migrate', ['pnpm', ['run', 'worker:d1:migrate']]],
     ['worker:deploy', ['pnpm', ['run', 'worker:deploy']]],
@@ -166,7 +167,7 @@ async function main() {
       'wrangler',
       'pages',
       'deploy',
-      'dist',
+      'dist-pages',
       '--project-name',
       pagesProject,
     ])

@@ -1,0 +1,28 @@
+# Copy to wrangler.creem-test.toml and replace only the isolated test resource IDs.
+# Never use the production D1 database or R2 bucket here.
+name = "automiora-api-creem-test"
+main = "src/index.ts"
+compatibility_date = "2026-05-03"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "creem-test-api.automiora.com", custom_domain = true }]
+
+[vars]
+PUBLIC_SITE_BASE_URL = "https://automiora.com"
+TURNSTILE_REQUIRED = "false"
+CREEM_TEST_ONLY = "true"
+ALLOWED_ORIGINS = "http://localhost:4173,http://localhost:5173"
+EMAIL_DELIVERY_PROVIDER = ""
+CREEM_TEST_PRODUCT_ID = "REPLACE_WITH_TEST_PRODUCT_ID"
+CREEM_TEST_R2_OBJECT_KEY = "test-products/Automiora-SaaS-Demo-Planning-Kit-v1-Sample.zip"
+CREEM_TEST_ASSET_SLUG = "saas-demo-planning-kit"
+CREEM_TEST_SUCCESS_URL = "https://creem-test-api.automiora.com/v1/creem-test/success"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "automiora-site-test"
+database_id = "d60c786b-8f01-4d48-a98a-ddf2ab2a1c21"
+
+[[r2_buckets]]
+binding = "ASSET_BUCKET"
+bucket_name = "automiora-site-assets-test"
