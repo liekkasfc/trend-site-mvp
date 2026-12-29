@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire, stripTypeScriptTypes } from 'node:module'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
+import { creemLiveReconcile } from '../workers/automiora-api/src/creem-reconcile.ts'
 import worker from '../workers/automiora-api/src/index.ts'
 import { createCreemLiveCheckout, handleCreemLiveWebhook, deliverCreemLiveAsset, creemLiveSummary } from '../workers/automiora-api/src/creem-live.ts'
 
@@ -222,7 +223,7 @@ test('refunds, partial refunds, chargebacks and positive refunded amounts block 
 test('unavailable, unknown and mismatched transactions fail closed', async t => {
   const buyer = returningBuyer(t)
   for (const patch of [{ status: 'future' }, { status: 'pending' },
-    { refunded_amount: undefined }, { order: 'other' }, { id: 'other' }, { mode: 'test' }, { currency: 'EUR' }]) {
+    { refunded_amount: undefined }, { order: 'other' }, { id: 'other' }, { mode: 'test' }, { currency: undefined }, { currency: 'bad' }]) {
     buyer.upstream.transaction = () => Response.json({ ...buyer.transaction, ...patch })
     await denied(buyer, 503)
   }
@@ -386,12 +387,26 @@ test('exclusive FX payment without subtotal or discount records USD gross on eit
       Object.assign(order, taxed, { fx_currency: 'PLN', fx_rate: 3.797, fx_amount: 3759 })
       delete order.sub_total
       delete order.discount_amount
-      Object.assign(buyer.transaction, taxedTransaction)
+      const logs = sub.mock.method(console, 'info', () => {})
+      Object.assign(buyer.transaction, { currency: 'PLN', amount: 3759, amount_paid: 4135, tax_amount: 376, refunded_amount: null })
       const hook = () => notifyPurchase(buyer)
       for (const enter of webhookFirst ? [hook, buyer.visit] : [buyer.visit, hook]) {
         assert.equal((await enter()).status, 200)
         assertPayment(buyer, 1089, 'order.amount_paid')
       }
+      assert.deepEqual(logs.mock.calls[0].arguments, ['creem.fx', {
+        order_id: order.id, fx_currency: 'PLN', fx_rate: 3.797, fx_amount: 3759,
+      }])
+      const token = buyer.rows()[0].delivery_token
+      const download = () => deliverCreemLiveAsset(new Request('https://local.invalid/'), buyer.env, token)
+      assert.equal((await download()).status, 200)
+      for (const [status, refunded_amount] of [['refunded', null], ['paid', 1], ['chargedBack', 0]]) {
+        Object.assign(buyer.transaction, { status, refunded_amount })
+        assert.equal((await buyer.visit()).status, 410)
+        assert.equal((await download()).status, 410)
+        assert.equal((await hook()).status, 422)
+      }
+      assert.equal(buyer.rows()[0].delivery_count, 1)
     })
   }
 })
@@ -652,7 +667,7 @@ test('download stops after eight Creem reads including checkout and search witho
   buyer.upstream.transaction = id => Response.json({ ...buyer.transaction, id })
   const result = await deliverCreemLiveAsset(new Request('https://local.invalid/'), buyer.env, row.delivery_token)
   assert.equal(result.status, 504)
-  assert.match((await result.json()).error, /try again later/i)
+  assert.match((await result.json()).error, /limit.*try again later/i)
   assert.equal(buyer.calls.length, 8)
   assert.equal(buyer.calls.at(-1), '/v1/transactions?transaction_id=tran_5')
   assert.equal(get.mock.callCount(), 0)
@@ -673,9 +688,49 @@ test('download shares one eight-second deadline across checkout and transaction 
   }
   const result = await deliverCreemLiveAsset(new Request('https://local.invalid/'), buyer.env, row.delivery_token)
   assert.equal(result.status, 504)
-  assert.match((await result.json()).error, /try again later/i)
+  assert.match((await result.json()).error, /limit.*try again later/i)
   assert.deepEqual(timer.mock.calls.map(c => c.arguments), [[8000]])
   assert.deepEqual(buyer.requests.map(r => r.signal.aborted), [true, true])
   assert.equal(get.mock.callCount(), 0)
   assert.deepEqual(buyer.rows(), [row])
+})
+
+
+test('summary and reconciliation exclude tax from revenue and retain gross collections', async t => {
+  const buyer = returningBuyer(t)
+  Object.assign(buyer.checkout.order, taxed)
+  Object.assign(buyer.transaction, taxedTransaction)
+  assert.equal((await buyer.visit()).status, 200)
+  const summary = await (await creemLiveSummary(buyer.env)).json()
+  t.mock.method(globalThis, 'fetch', async url => {
+    const path = new URL(url).pathname
+    if (path === '/v1/products') return Response.json({ ...buyer.checkout.product, mode: 'prod' })
+    const items = path === '/v1/transactions/search'
+      ? [{ ...buyer.transaction, currency: 'PLN', amount: 3759, amount_paid: 4135, created_at: 1700000000 }] : []
+    return Response.json({ items, pagination: { total_records: items.length, total_pages: items.length,
+      current_page: 1, next_page: null, prev_page: null } })
+  })
+  const report = await (await creemLiveReconcile(buyer.env)).json()
+  assert.equal(report.mismatch.paymentDifferences[0].currency, 'PLN')
+  assert.deepEqual(report.mismatch.amountMismatches, [])
+  for (const row of [summary.totals[0], report.d1.ordersByCurrency[0]]) {
+    assert.equal(row.revenue_minor, 990)
+    assert.equal(row.net_collected_minor, 1089)
+  }
+})
+
+test('manual review distinguishes missing fields, discounts, inconsistent orders and unknown transactions', async t => {
+  const buyer = returningBuyer(t)
+  for (const [patch, pattern] of [
+    [{ amount_paid: undefined }, /missing required order/i],
+    [{ discount_amount: 1 }, /discount/i],
+    [{ amount_due: 991 }, /order verification/i],
+    [{}, /transaction/i],
+  ]) {
+    Object.assign(buyer.checkout.order, { amount_paid: 990, amount_due: 990, discount_amount: 0 }, patch)
+    buyer.transaction.status = 'pending'
+    assert.match(await (await buyer.visit()).text(), pattern)
+    assert.match((await (await notifyPurchase(buyer)).json()).error, pattern)
+    assert.deepEqual(buyer.rows(), [])
+  }
 })

@@ -8,7 +8,7 @@
 
 过去即使 Creem 已确认支付，缺少本地行也会一直返回 202。现在买家访问原成功页时，Worker 仍核对 checkout、生产模式、完成及支付状态、商品、价格、订单金额和 USD。每次交付前执行第 1 步，仅缺行时执行第 2、3 步。
 
-1. 按交易 ID 查询交易，缺 ID 时按订单查全量分页，每页最多 50 条，逐笔再按 ID 核验详情。仅接受生产环境、同订单、USD、paid 且 refunded_amount 明确为 null 或 0 的交易。退款、部分退款、拒付或正退款额返回 410。空结果、缺字段、未知状态、分页不一致或上游故障返回 503，无下载链接。
+1. 按交易 ID 查询交易，缺 ID 时按订单查全量分页，每页最多 50 条，逐笔再按 ID 核验详情。仅接受生产环境、同订单、币种代码有效、paid 且 refunded_amount 明确为 null 或 0 的交易。退款、部分退款、拒付或正退款额返回 410。空结果、缺字段、未知状态、分页不一致或上游故障返回 503，无下载链接。
 2. 读取内嵌客户邮箱，或用客户 ID 查询 GET /v1/customers?customer_id=<id>。去空格并转小写，校验失败返回 503。以上失败均不新增权益。
 3. 与 webhook 共用 D1 批量写入，按 checkout 生成确定性的 success_selfheal_ 事件，按下述规则记录实付和来源。重读数据库，两个并发请求共享一份权益和同一下载链接。邮件状态为 not_configured，后续匹配的真实回调仍可领取邮件任务。
 
@@ -19,11 +19,21 @@
 按 [Creem webhook 示例](https://docs.creem.io/code/webhooks) 核对税外加商品。缺少必需的订单字段或金额不一致时成功页返回 202，完成回调返回 422，转人工逐笔核对。
 
 - order.amount 是税前价，必须等于 990。sub_total 可以省略，提供时必须等于 amount。tax_amount 必须是非负安全整数。
-- checkout 和订单不能带折扣。discount_amount 可省略，提供时只接受 0。应付为 amount 加 tax_amount，实付 amount_paid 必须等于 amount_due 且至少为 990。只记录 USD 的 order.amount_paid，忽略 fx_*。
-- 交易 amount 必须等于订单税前价，交易 amount_paid 必须等于订单含税实付。交易 tax_amount 如有提供必须等于订单税额。paid 交易的 refunded_amount 为 null 或 0 均表示未退款，字段缺失时拒绝交付。无法确认交易时成功页返回 503，完成回调返回 422。上游 3xx 不跟随并返回 502。
+- checkout 和订单不能带折扣。discount_amount 可省略，提供时只接受 0。应付为 amount 加 tax_amount，实付 amount_paid 必须等于 amount_due 且至少为 990。只用 USD 的 order.amount_paid 入账。
+- 同币种交易的 amount 必须等于订单税前价，交易 amount_paid 必须等于订单含税实付。交易 tax_amount 如有提供必须等于订单税额。paid 交易的 refunded_amount 为 null 或 0 均表示未退款，字段缺失时拒绝交付。无法确认交易时成功页返回 503，完成回调返回 422。上游 3xx 不跟随并返回 502。
+- PLN 等外币交易仍核验生产模式、交易和订单关联、支付与退款状态，不与 USD 订单比较金额。Worker 的 creem.fx 日志仅记录订单 ID 和 fx_currency、fx_rate、fx_amount，供人工对账，不参与金额等式。对账保留 paymentDifferences 的币种提示，不跨币种计算 amountMismatches。外币退款不会自动换算入 USD 账，需人工核实。
 - 每次远端核验共用 8 秒、最多 8 次请求，包括 checkout、分页、交易详情及客户查询。超限返回 504 并提示稍后重试，不读取 R2。持续超限需人工逐笔核对。
 
-以日本买家小计 990、税额 99 美分为例，paid_minor 记录含税实付 1089，paid_source 按实际来源填写，price_minor 仍取数据库默认值 990。利润与收入口径是税前净价 990，税是代收代缴不进收入。核算利润用 990 减成本并考虑退款，不要把 1089 当收入。
+summary 的 totals 与 reconcile 的 d1.ordersByCurrency 按币种展示两项指标。税是代收代缴款，不进收入。
+
+- revenue_minor 为 sum(price_minor)，即退款及成本扣除前的税前销售收入，每单 990 美分。核算利润还须扣除退款中的税前部分及成本。测试账无税前价格时返回 null。
+- net_collected_minor 为实付减已登记退款，含税，仅表示经手净额。summary 保留 net_minor 作为兼容别名。一单税前 990、税 99、无退款时，两项分别为 990 和 1089。
+
+## 人工逐笔对账
+
+1. Missing required order details 或 email 表示必需字段缺失。私下核对原订单、商品、数量、付款明细和客户邮箱。Order verification failed 表示订单校验不通过，Transaction verification unavailable 或 Unverified production transaction 表示交易状态或金额无法确认。
+2. Discounted order 表示检测到折扣，核查折扣、税额和实际收款，不自动发货。
+3. Verification limit reached 表示远端查询超出预算，稍后重试。持续出现时按订单逐笔检查交易分页、退款和拒付状态，人工核对后再处理交付。
 
 ## 交付边界与冲突处理
 

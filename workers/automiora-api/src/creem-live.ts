@@ -45,6 +45,24 @@ function checkoutRevoked(checkout: RecordValue, checkoutId: string) {
     typeof order.status === 'string' && REFUNDED_TRANSACTION_STATUSES.has(order.status)
 }
 
+function discounted(checkout: RecordValue, order: RecordValue) {
+  return (order.discount_amount !== undefined && order.discount_amount !== 0) || checkout.discount != null ||
+    (order.discount != null && order.discount !== '')
+}
+
+function orderProblem(checkout: RecordValue) {
+  const order = record(checkout.order)
+  const product = record(checkout.product)
+  if (discounted(checkout, order)) return 'Discounted order requires manual review.'
+  if ([checkout.id, checkout.mode, checkout.status, checkout.units, order.id, order.mode, order.status,
+    order.product, order.currency, order.amount, order.tax_amount, order.amount_due, order.amount_paid,
+    product.id, product.price, product.currency, product.tax_mode, product.billing_type].some(v => v == null)) {
+    return 'Missing required order details. Please contact support for manual review.'
+  }
+  if (checkout.status === 'pending' || order.status === 'pending') return 'Payment is not complete yet.'
+  return 'Order verification failed. Please contact support for manual review.'
+}
+
 function verifiedPayment(checkout: RecordValue, checkoutId: string, env: CreemLiveEnv) {
   const product = record(checkout.product)
   const order = record(checkout.order)
@@ -63,10 +81,17 @@ function verifiedPayment(checkout: RecordValue, checkoutId: string, env: CreemLi
   // Exclusive pricing keeps amount pre-tax even when the buyer pays in another currency.
   if (amount !== PLANNING_KIT_PRICE_MINOR || (order.sub_total !== undefined && order.sub_total !== amount) ||
       typeof tax !== 'number' || !Number.isSafeInteger(tax) || tax < 0 ||
-      (order.discount_amount !== undefined && order.discount_amount !== 0) || checkout.discount != null ||
-      (order.discount != null && order.discount !== '') ||
+      discounted(checkout, order) ||
       order.amount_due !== amount + tax ||
       paidMinor !== order.amount_due || paidMinor < PLANNING_KIT_PRICE_MINOR) return null
+  if (order.fx_currency != null || order.fx_rate != null || order.fx_amount != null) {
+    console.info('creem.fx', {
+      order_id: orderId,
+      fx_currency: typeof order.fx_currency === 'string' && /^[A-Z]{3}$/.test(order.fx_currency) ? order.fx_currency : null,
+      fx_rate: Number.isFinite(order.fx_rate) ? order.fx_rate : null,
+      fx_amount: Number.isSafeInteger(order.fx_amount) ? order.fx_amount : null,
+    })
+  }
   return {
     checkoutId, orderId, requestId: id(checkout.request_id) || null, productId,
     currency: 'USD', paidMinor, paidSource: 'order.amount_paid',
@@ -177,6 +202,12 @@ async function insertPurchase(env: CreemLiveEnv, purchase: {
 class CreemRedirect extends Error {}
 class VerificationLimit extends Error {}
 
+function verificationMessage(error: unknown) {
+  return error instanceof VerificationLimit
+    ? 'Verification limit reached. Please try again later. If this continues, contact support for manual review.'
+    : 'Transaction verification unavailable. Please try again later.'
+}
+
 function upstreamStatus(error: unknown) {
   if (error instanceof VerificationLimit) return 504
   return error instanceof CreemRedirect ? 502 : 503
@@ -209,11 +240,12 @@ type Payment = NonNullable<ReturnType<typeof verifiedPayment>>
 
 function refundState(tx: RecordValue, payment: Payment): 'blocked' | 'clear' | 'unknown' {
   const { orderId, paidMinor, amount, tax } = payment
-  if (!id(tx.id) || tx.mode !== 'prod' || tx.order !== orderId || tx.currency !== 'USD' ||
+  if (!id(tx.id) || tx.mode !== 'prod' || tx.order !== orderId || typeof tx.currency !== 'string' || !/^[A-Z]{3}$/.test(tx.currency) ||
       typeof tx.status !== 'string' || !TRANSACTION_STATUSES.has(tx.status)) return 'unknown'
   if (REFUNDED_TRANSACTION_STATUSES.has(tx.status) || positiveMinor(tx.refunded_amount)) return 'blocked'
-  if (tx.amount !== amount || tx.amount_paid !== paidMinor ||
-      (tx.tax_amount !== undefined && tx.tax_amount !== tax)) return 'unknown'
+  // Buyer-currency amounts cannot be compared with the verified USD order.
+  if (tx.currency === payment.currency && (tx.amount !== amount || tx.amount_paid !== paidMinor ||
+      (tx.tax_amount !== undefined && tx.tax_amount !== tax))) return 'unknown'
   return tx.status === 'paid' && (tx.refunded_amount === null || tx.refunded_amount === 0) ? 'clear' : 'unknown'
 }
 
@@ -284,12 +316,12 @@ export async function creemLiveSuccess(request: Request, env: CreemLiveEnv): Pro
   const checkoutId = id(official[0] ?? legacy[0])
   if (!checkoutId) return successPage('Your download will be available when payment is confirmed.')
   const read = verificationReader(env)
-  const unavailable = (error?: unknown) => successPage('Payment verification is temporarily unavailable. Please try again later.', undefined, upstreamStatus(error))
+  const unavailable = (error?: unknown) => successPage(verificationMessage(error), undefined, upstreamStatus(error))
   let checkout: RecordValue
   try { checkout = await read('checkouts?checkout_id=' + checkoutId) } catch (error) { return unavailable(error) }
   if (checkoutRevoked(checkout, checkoutId)) return successPage('This purchase has been refunded.', undefined, 410)
   const payment = verifiedPayment(checkout, checkoutId, env)
-  if (!payment) return successPage('Payment is not complete yet.', undefined, 202)
+  if (!payment) return successPage(orderProblem(checkout), undefined, 202)
   const lookup = () => env.DB.prepare('select * from creem_live_orders where checkout_id = ?')
     .bind(checkoutId).first<Record<string, string | number>>()
   let saved = await lookup()
@@ -300,7 +332,7 @@ export async function creemLiveSuccess(request: Request, env: CreemLiveEnv): Pro
     if (state !== 'clear') return unavailable()
     if (!saved) {
       const email = await checkoutEmail(read, checkout.customer)
-      if (!email) return unavailable()
+      if (!email) return successPage('Missing required order email. Manual review required.', undefined, 503)
       await insertPurchase(env, {
         ...payment, eventId: 'success_selfheal_' + checkoutId, email, emailStatus: 'not_configured',
       })
@@ -341,14 +373,15 @@ async function completeCheckout(event: RecordValue, env: CreemLiveEnv, sendDeliv
   const customer = record(checkout.customer)
   const email = typeof customer.email === 'string' ? customer.email.trim().toLowerCase() : ''
   const payment = verifiedPayment(checkout, checkoutId, env)
-  if (!payment || !EMAIL_RE.test(email)) {
-    return response({ ok: false, error: 'Invalid production purchase.' }, 422)
+  if (!payment) return response({ ok: false, error: orderProblem(checkout) }, 422)
+  if (!EMAIL_RE.test(email)) {
+    return response({ ok: false, error: 'Missing required order email. Manual review required.' }, 422)
   }
   try {
     if (await checkRefund(verificationReader(env), payment) !== 'clear') {
       return response({ ok: false, error: 'Unverified production transaction.' }, 422)
     }
-  } catch (error) { return response({ ok: false, error: 'Transaction verification unavailable. Please try again later.' }, upstreamStatus(error)) }
+  } catch (error) { return response({ ok: false, error: verificationMessage(error) }, upstreamStatus(error)) }
   try {
     await insertPurchase(env, { ...payment, eventId: id(event.id), email, emailStatus: 'pending' })
   } catch { return response({ ok: false, error: 'Production order storage unavailable.' }, 503) }
@@ -438,7 +471,7 @@ export async function deliverCreemLiveAsset(request: Request, env: CreemLiveEnv,
   if (order.status === 'refunded') return response({ ok: false, error: 'Production entitlement refunded.' }, 410)
   // The ledger stores no transaction ID. Resolve it from the original checkout before touching R2.
   const read = verificationReader(env)
-  const unavailable = (error?: unknown) => response({ ok: false, error: 'Transaction verification unavailable. Please try again later.' }, upstreamStatus(error))
+  const unavailable = (error?: unknown) => response({ ok: false, error: verificationMessage(error) }, upstreamStatus(error))
   try {
     if (!id(order.checkout_id)) return unavailable()
     const checkout = await read('checkouts?checkout_id=' + order.checkout_id)
@@ -446,8 +479,11 @@ export async function deliverCreemLiveAsset(request: Request, env: CreemLiveEnv,
       return response({ ok: false, error: 'Production entitlement refunded.' }, 410)
     }
     const payment = verifiedPayment(checkout, order.checkout_id, env)
-    if (!payment || payment.orderId !== order.order_id || payment.productId !== order.product_id ||
-        payment.paidMinor !== order.paid_minor || payment.currency !== order.currency) return unavailable()
+    if (!payment) return response({ ok: false, error: orderProblem(checkout) }, 503)
+    if (payment.orderId !== order.order_id || payment.productId !== order.product_id ||
+        payment.paidMinor !== order.paid_minor || payment.currency !== order.currency) {
+      return response({ ok: false, error: 'Order verification failed. Manual review required.' }, 503)
+    }
     const state = await checkRefund(read, payment)
     if (state === 'blocked') return response({ ok: false, error: 'Production entitlement refunded.' }, 410)
     if (state !== 'clear') return unavailable()
@@ -467,6 +503,10 @@ export async function deliverCreemLiveAsset(request: Request, env: CreemLiveEnv,
 
 export async function creemLiveSummary(env: CreemLiveEnv): Promise<Response> {
   if (!configured(env)) return response({ ok: false, error: 'Test ledger is unavailable.' }, 503)
-  const rows = await env.DB.prepare('select currency, count(*) as orders, sum(paid_minor) as paid_minor, sum(refunded_minor) as refunded_minor, sum(delivery_count) as deliveries from creem_live_orders group by currency').all()
-  return response({ ok: true, mode: 'prod', totals: rows.results.map(row => ({ ...row, net_minor: Number(row.paid_minor) - Number(row.refunded_minor) })) })
+  // Tax is collected on behalf of others. Revenue is pre-tax, before refunds and costs.
+  const rows = await env.DB.prepare('select currency, count(*) as orders, sum(price_minor) as revenue_minor, sum(paid_minor) as paid_minor, sum(refunded_minor) as refunded_minor, sum(delivery_count) as deliveries from creem_live_orders group by currency').all()
+  return response({ ok: true, mode: 'prod', totals: rows.results.map(row => {
+    const collected = Number(row.paid_minor) - Number(row.refunded_minor)
+    return { ...row, net_collected_minor: collected, net_minor: collected } // Legacy alias for existing clients.
+  }) })
 }
