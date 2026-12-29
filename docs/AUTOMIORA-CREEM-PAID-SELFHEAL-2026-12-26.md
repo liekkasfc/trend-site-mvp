@@ -8,19 +8,20 @@
 
 过去即使 Creem 已确认支付，缺少本地行也会一直返回 202。现在买家访问原成功页时，Worker 仍核对 checkout、生产模式、完成及支付状态、商品、价格、订单金额和 USD。每次交付前执行第 1 步，仅缺行时执行第 2、3 步。
 
-1. 按交易 ID 查询交易，缺 ID 时按订单查全量分页，每页最多 50 条，最多 20 页，逐笔再按 ID 核验详情。仅接受生产环境、同订单、USD、paid 且 refunded_amount 明确为 0 的交易。退款、部分退款、拒付或正退款额返回 410。空结果、缺字段、未知状态、分页不一致、超限或上游故障返回 503，无下载链接。
+1. 按交易 ID 查询交易，缺 ID 时按订单查全量分页，每页最多 50 条，逐笔再按 ID 核验详情。仅接受生产环境、同订单、USD、paid 且 refunded_amount 明确为 null 或 0 的交易。退款、部分退款、拒付或正退款额返回 410。空结果、缺字段、未知状态、分页不一致或上游故障返回 503，无下载链接。
 2. 读取内嵌客户邮箱，或用客户 ID 查询 GET /v1/customers?customer_id=<id>。去空格并转小写，校验失败返回 503。以上失败均不新增权益。
 3. 与 webhook 共用 D1 批量写入，按 checkout 生成确定性的 success_selfheal_ 事件，按下述规则记录实付和来源。重读数据库，两个并发请求共享一份权益和同一下载链接。邮件状态为 not_configured，后续匹配的真实回调仍可领取邮件任务。
 
 ## 含税订单与收入口径
 
-成功页与 checkout.completed 共用同一校验。checkout 必须为已完成的生产单，数量必须明确等于 1，订单必须为生产环境已付款的 USD 订单，订单 ID 有效。商品必须一次性计费，商品 ID 与订单及配置一致。税前价以 product.price 等于 990 美分为准，fx_* 不参与换算。
+成功页与 checkout.completed 共用同一校验。checkout 必须为已完成的生产单，units 必须明确等于 1，订单必须为生产环境已付款的 USD 订单，订单 ID 有效。商品 ID 必须与固定商品、订单及配置一致，商品为 USD、onetime、exclusive，价格 990 美分。
 
-自动交付要求完整的订单金额，金额均以美分计。缺字段或金额不一致时成功页返回 202，完成回调返回 422，转人工逐笔核对。
+按 [Creem webhook 示例](https://docs.creem.io/code/webhooks) 核对税外加商品。缺少必需的订单字段或金额不一致时成功页返回 202，完成回调返回 422，转人工逐笔核对。
 
-- sub_total 必须为 990，tax_amount 必须为非负安全整数，amount 必须是正安全整数且等于 sub_total 加 tax_amount。
-- discount_amount 必须明确为 0，不能带折扣 ID。amount_due 必须等于 amount 减 discount_amount。amount_paid 必须等于 amount_due 且至少为 990。只用 order.amount_paid 记录实付。
-- 交易 amount 以及提供的交易 amount_paid 都必须等于订单实付，不再叠加税额。无法确认交易时成功页返回 503，完成回调返回 422。上游超时或服务错误返回 503，3xx 不跟随并返回 502。
+- order.amount 是税前价，必须等于 990。sub_total 可以省略，提供时必须等于 amount。tax_amount 必须是非负安全整数。
+- checkout 和订单不能带折扣。discount_amount 可省略，提供时只接受 0。应付为 amount 加 tax_amount，实付 amount_paid 必须等于 amount_due 且至少为 990。只记录 USD 的 order.amount_paid，忽略 fx_*。
+- 交易 amount 必须等于订单税前价，交易 amount_paid 必须等于订单含税实付。交易 tax_amount 如有提供必须等于订单税额。paid 交易的 refunded_amount 为 null 或 0 均表示未退款，字段缺失时拒绝交付。无法确认交易时成功页返回 503，完成回调返回 422。上游 3xx 不跟随并返回 502。
+- 每次远端核验共用 8 秒、最多 8 次请求，包括 checkout、分页、交易详情及客户查询。超限返回 504 并提示稍后重试，不读取 R2。持续超限需人工逐笔核对。
 
 以日本买家小计 990、税额 99 美分为例，paid_minor 记录含税实付 1089，paid_source 按实际来源填写，price_minor 仍取数据库默认值 990。利润与收入口径是税前净价 990，税是代收代缴不进收入。核算利润用 990 减成本并考虑退款，不要把 1089 当收入。
 
