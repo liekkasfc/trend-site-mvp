@@ -39,9 +39,15 @@ function creemClient(mode: Mode, key: string | undefined, errors: string[], sign
       return null
     }
     try {
+      // Cloudflare Workers (workerd) only accepts 'follow' or 'manual'; redirect: 'error' throws before the request is sent.
+      // 'manual' never follows a redirect, so a 3xx is surfaced here and refused instead of being read as data.
       const response = await fetch((mode === 'prod' ? CREEM_LIVE_API : CREEM_TEST_API) + '/v1/' + path, {
-        headers: { 'x-api-key': key }, redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+        headers: { 'x-api-key': key }, redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
       })
+      if (response.status >= 300 && response.status < 400) {
+        errors.push(name + ' HTTP ' + response.status)
+        return null
+      }
       if (response.ok) return await response.json()
       errors.push(name + ' HTTP ' + response.status)
     } catch {

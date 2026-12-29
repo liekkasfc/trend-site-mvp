@@ -1,6 +1,6 @@
 # Automiora 收款与交付对账 · 2026-12-24
 
-本次只开 PR，未合并、未部署。由主人决定是否发布。现有 summary 只反映本地台账，无法独立证明零成交。生产发货邮件未开启，买家只能在成功页取下载链接。成功页向 Creem 确认付款后还要查本地订单，缺记录时会继续返回 202。
+本次只开 PR，未合并、未部署。由主人决定是否发布。现有 summary 只反映本地台账，无法独立证明零成交。生产发货邮件未开启，买家只能在成功页取下载链接。成功页向 Creem 确认付款后还要查本地订单，缺记录时会继续返回 202。2026-12-29 的 Workers 重定向修复同样只开 PR，未合并、未部署。
 
 ## 两条运行路径
 
@@ -19,7 +19,7 @@
 
 交易列表按本商品过滤。Worker 调用 `GET /v1/transactions/search?product_id=…&page_number=…&page_size=50`，product_id 与 `/v1/products` 用的是同一个值（生产 CREEM_LIVE_PRODUCT_ID，沙箱 CREEM_TEST_PRODUCT_ID）。商品 ID 缺失、非法或仍是 REPLACE_ 占位时不再请求交易列表，记 "Missing or invalid configured product ID" 并整体判为不可核验（creem 为 null），绝不输出零成交结论。官方交易响应没有商品字段，归属无法在响应侧复核，因此商品口径是「请求已按商品过滤」：creem.productFilter 给出 productId、applied 和 basis=request，并在 note 里写明这一点。店铺上架第二个商品后，其他商品的交易不会混进本商品的对账。
 
-仅在店铺核验通过、分页完整一致、total_records 为数字 0 且 items 为空数组时，creem.storeReportsZeroTransactions 才为 true，note 显示“Creem 店铺报告交易总数为 0”。有交易但没有已支付记录时，该标记为 false。读不到列表或分页矛盾时 creem 为 null，ok 为 false，详见 errors。脚本独立检查 ok、errors、注册、密钥和每项 mismatch，任何异常均退出 1。
+仅在店铺核验通过、分页完整一致、total_records 为数字 0 且 items 为空数组时，creem.storeReportsZeroTransactions 才为 true，note 显示“Creem 店铺报告交易总数为 0”。有交易但没有已支付记录时，该标记为 false。读不到列表或分页矛盾时 creem 为 null，ok 为 false，详见 errors。脚本独立检查 ok、errors、注册、密钥和每项 mismatch，任何异常均退出 1。total_pages=0 且 total_records=0 的空列表按「结构完整的空」放行，这一口径主人已于 2026-12-28 拍板保持。
 
 ## 读报告
 
@@ -40,4 +40,14 @@
 
 ## 边界
 
-按本商品过滤后分页取全量，其他商品的交易不会混入。每个列表最多 500 页，每页请求 50 条。分页元数据 current_page、total_pages、total_records、next_page、prev_page 都是必填，缺任何一个（包括省略 next_page 或 prev_page）都判分页不完整，该列表报 null 并退出 1。total_pages=0 且 total_records=0 的空列表目前仍按「结构完整的空」放行，这一口径待主人拍板，本轮未改。其余数量矛盾、页码对不上、rows 长度与 total 不符都判不完整。Creem 单次请求限时 15 秒，对账整体限时 45 秒，超时返回错误，不可据此判断零成交。多次读取不是同一快照，刚付款时可稍后复核。两侧都无记录的历史交易无法发现。字段以 Creem 官方 OpenAPI 为准：`GET /v1/transactions/search` 支持 product_id 等查询参数；TransactionEntity 必填 mode；TransactionStatus 含 chargedBack；PaginationEntity 必填 next_page 与 prev_page；金额字段是 amount 与 amount_paid，单位为分，created_at 是数字时间戳，交易对象有 order 而没有 checkout_id。脚本不重放、不修复、不创建订单，也不推算费率或已结算金额。
+按本商品过滤后分页取全量，其他商品的交易不会混入。每个列表最多 500 页，每页请求 50 条。分页元数据 current_page、total_pages、total_records、next_page、prev_page 都是必填，缺任何一个（包括省略 next_page 或 prev_page）都判分页不完整，该列表报 null 并退出 1。total_pages=0 且 total_records=0 的空列表按「结构完整的空」放行：主人已于 2026-12-28 拍板保持这一口径，本轮未改。其余数量矛盾、页码对不上、rows 长度与 total 不符都判不完整。Creem 单次请求限时 15 秒，对账整体限时 45 秒，超时返回错误，不可据此判断零成交。多次读取不是同一快照，刚付款时可稍后复核。两侧都无记录的历史交易无法发现。字段以 Creem 官方 OpenAPI 为准：`GET /v1/transactions/search` 支持 product_id 等查询参数；TransactionEntity 必填 mode；TransactionStatus 含 chargedBack；PaginationEntity 必填 next_page 与 prev_page；金额字段是 amount 与 amount_paid，单位为分，created_at 是数字时间戳，交易对象有 order 而没有 checkout_id。脚本不重放、不修复、不创建订单，也不推算费率或已结算金额。
+
+## 2026-12-29 Workers 重定向修复
+
+主人 2026-12-27 合并 PR #10 与 #11 并部署 Worker `automiora-api` 后，生产对账端点已上线。2026-12-29 带 OPS_API_TOKEN 实测 `GET https://api.automiora.com/v1/ops/creem-live/reconcile` 恒为 `ok:false`，errors 全部是 `<name> unavailable or invalid JSON`（product、webhooks、transactions/search）与「店铺校验失败，无法读取商品」「missing or inconsistent pagination, incomplete list」；同一 Worker、同一 CREEM_LIVE_API_KEY 的 `POST /v1/creem-live/checkouts` 仍是 200，`api.creem.io` 可达。
+
+根因：Worker 读取 Creem 的代码给 fetch 传了 `redirect: 'error'`。Cloudflare Workers 运行时（workerd）只接受 `'follow'` 与 `'manual'`，`redirect: 'error'` 会在请求发出前立刻抛 `TypeError: Invalid redirect value, must be one of "follow" or "manual" ("error" won't be implemented since it does not make sense at the edge; use "manual" and check the response status code)`。异常被统一 catch 后记为 `<name> unavailable or invalid JSON`，于是真实原因被掩盖成「上游不可用」。Node 的 fetch 支持 `'error'`，所以本地单测和脚本全绿，线上必然失败。已用本地 `wrangler dev`（local workerd，compatibility_date 2026-05-03）复现。
+
+修复：Worker 改用 `redirect: 'manual'`，绝不跟随重定向；上游返回 3xx（301/302/307/308 等）时显式判为错误，记 `<name> HTTP <status>` 并让该列表为 null，沿用既有的 `ok:false` fail-closed 口径，绝不把 3xx 当成成功或零成交。错误字符串契约（`<name> HTTP <status>` 与 `<name> unavailable or invalid JSON`）、`AbortSignal.any([signal, AbortSignal.timeout(15000)])`、以及 `total_pages=0 && total_records=0` 的放行口径均未改动。
+
+注意：直连脚本 `scripts/verify-creem-reconciliation.mjs` 仍用 `redirect: 'error'`，它在 Node 下运行，Node 合法支持该取值，不必改动。回归测试在 `test/creem-reconcile.test.mjs`：断言传给 fetch 的 `redirect` 只能是 `'manual'`，并断言 3xx 响应下对账结果 fail closed、不产生零成交结论。
