@@ -6,39 +6,38 @@
 
 2026-12-26 的排查记录显示，12 月 10 日一位来自日本的访客在 /planning-kit/ 有 7 次页面浏览、停留 30.8 秒，点了两次购买按钮。生产 D1 的 creem_live_orders 为 0 行。点击只能证明购买意图，无法证明已扣款。生产 webhook 是否在 Creem 后台登记至今未核实。
 
-过去即使 Creem 已确认支付，缺少本地行也会一直返回 202。现在买家访问原成功页时，Worker 仍核对 checkout、生产模式、完成及支付状态、商品、价格、订单金额和 USD。仅在缺行时执行以下步骤。
+过去即使 Creem 已确认支付，缺少本地行也会一直返回 202。现在买家访问原成功页时，Worker 仍核对 checkout、生产模式、完成及支付状态、商品、价格、订单金额和 USD。每次交付前执行第 1 步，仅缺行时执行第 2、3 步。
 
-1. 按交易 ID 查询交易，缺 ID 时按订单查全量分页，每页最多 50 条，最多 20 页。仅接受生产环境、同订单、USD、paid 且 refunded_amount 明确为 0 的交易。退款、部分退款、拒付或正退款额返回 410。空结果、缺字段、未知状态、分页不一致、超限或上游故障返回 503，无下载链接。
+1. 按交易 ID 查询交易，缺 ID 时按订单查全量分页，每页最多 50 条，最多 20 页，逐笔再按 ID 核验详情。仅接受生产环境、同订单、USD、paid 且 refunded_amount 明确为 0 的交易。退款、部分退款、拒付或正退款额返回 410。空结果、缺字段、未知状态、分页不一致、超限或上游故障返回 503，无下载链接。
 2. 读取内嵌客户邮箱，或用客户 ID 查询 GET /v1/customers?customer_id=<id>。去空格并转小写，校验失败返回 503。以上失败均不新增权益。
 3. 与 webhook 共用 D1 批量写入，按 checkout 生成确定性的 success_selfheal_ 事件，按下述规则记录实付和来源。重读数据库，两个并发请求共享一份权益和同一下载链接。邮件状态为 not_configured，后续匹配的真实回调仍可领取邮件任务。
 
 ## 含税订单与收入口径
 
-成功页与 checkout.completed 共用同一校验。checkout 必须为已完成的生产单，数量缺失按 1 处理，明确提供的数量必须等于 1，订单必须为生产环境已付款的 USD 订单，订单 ID 有效。商品必须一次性计费，商品 ID 与订单及配置一致。税前价以 product.price 等于 990 美分为准，fx_* 不参与换算。
+成功页与 checkout.completed 共用同一校验。checkout 必须为已完成的生产单，数量必须明确等于 1，订单必须为生产环境已付款的 USD 订单，订单 ID 有效。商品必须一次性计费，商品 ID 与订单及配置一致。税前价以 product.price 等于 990 美分为准，fx_* 不参与换算。
 
-[Creem 的订单定义](https://docs.creem.io/api-reference/endpoint/get-checkout.md)中，sub_total、amount_paid、amount_due、tax_amount 和 discount_amount 均非必填。缺失本身不会导致拒单。两条路径采用以下规则。
+自动交付要求完整的订单金额，金额均以美分计。缺字段或金额不一致时成功页返回 202，完成回调返回 422，转人工逐笔核对。
 
-- amount 必须是正安全整数。提供 sub_total 时必须等于 990。提供 tax_amount 时必须是非负安全整数。两者齐全时校验 `amount = sub_total + tax_amount`，任一缺失就跳过该等式。
-- 折扣从应付额扣除。order.discount 有非空折扣 ID 即拒绝，即使 discount_amount 缺失或为零。折扣额也只能缺失或为零。当前数据库约束固定 price_minor 为 990，无法准确记录折后净价，因此有折扣的订单一律拒绝，需人工处理，即使含税实付仍达到 990。
-- 优先采用 order.amount_paid，缺失时采用 order.amount_due，两者都缺失才采用 order.amount。paid_source 记录实际来源，paid_minor 必须是介于 990 和 amount 之间的安全整数，含两端。零或无效实付不得回退。校验失败时成功页返回 202，回调返回 422，不新增权益。
-
-成功页补单及 checkout.completed 写入前都要查交易。交易 ID 缺失时按订单分页，逐页逐笔核验。交易实付优先取 amount_paid，缺失时取 amount，必须是正安全整数，范围为 990 至订单 amount 加 tax_amount（缺税按零），含两端。两种金额口径可能不同，不强求相等。缺失或越界时成功页返回 503，回调返回 422，均不写入。交易 API 请求失败时两条路径都返回 503，需重试。
+- sub_total 必须为 990，tax_amount 必须为非负安全整数，amount 必须是正安全整数且等于 sub_total 加 tax_amount。
+- discount_amount 必须明确为 0，不能带折扣 ID。amount_due 必须等于 amount 减 discount_amount。amount_paid 必须等于 amount_due 且至少为 990。只用 order.amount_paid 记录实付。
+- 交易 amount 以及提供的交易 amount_paid 都必须等于订单实付，不再叠加税额。无法确认交易时成功页返回 503，完成回调返回 422。上游超时或服务错误返回 503，3xx 不跟随并返回 502。
 
 以日本买家小计 990、税额 99 美分为例，paid_minor 记录含税实付 1089，paid_source 按实际来源填写，price_minor 仍取数据库默认值 990。利润与收入口径是税前净价 990，税是代收代缴不进收入。核算利润用 990 减成本并考虑退款，不要把 1089 当收入。
 
 ## 交付边界与冲突处理
 
-- 明确返回 units 大于 1 会拒绝。若实际多件但上游省略数量且其他检查均通过，系统只发一份，paid_minor 可能记录多份实付。把实付当作单份收入会高估收入，需人工核对。
-- 归档会阻止新建结账，但不阻止已付款买家交付。若主人改价后历史订单返回的 product.price 不再是 990，成功页和回调都会拒绝，需人工处理。已签发链接仍按本地权益判断。
-- 同额迟到回调可以领取邮件任务。若已补单 1089、迟到回调实付 1080 且交易校验通过，回调返回 409，保留原订单与下载链接，不发送邮件，需人工补发。运行 verify-creem-reconciliation.mjs 时，若远端交易实付与本地不同，会在 amountMismatches 中体现。脚本不读取 409 响应，若仅回调金额不同、远端交易仍与本地一致，还需检查回调日志。
+- 归档会阻止新建结账。历史订单仍需满足上述条件，包括商品价格，改价或字段缺失可能导致旧链接无法下载。
+- 同额迟到回调可以领取邮件任务。若已补单 1089、迟到回调实付 1080 且交易校验通过，回调返回 409，保留原订单与令牌，金额冲突期间拒绝下载，不发送邮件，需人工补发。运行 verify-creem-reconciliation.mjs 时，若远端交易实付与本地不同，会在 amountMismatches 中体现。脚本不读取 409 响应，若仅回调金额不同、远端交易仍与本地一致，还需检查回调日志。
 
 ## 主人仍需处理
 
 在 Creem 商户后台确认或登记生产 webhook，目标为 POST https://api.automiora.com/v1/creem-live/webhook，订阅 checkout.completed 和 refund.created。将签名密钥与 Worker 的 CREEM_LIVE_WEBHOOK_SECRET 对齐，勿把值写入报告。Worker 仍需配置该变量。成功页补单无需等待回调，但日常对账、发货邮件和退款撤销仍依赖正确的回调配置。邮件服务商尚未配置，当前不会发货邮件。
 
-买家没有回到成功页时无法触发补单。已存在订单沿用本地状态，已退款返回 410。下载接口不查 Creem。交易核验之后发生的退款或拒付，若回调缺失、延迟或先于写库到达，已发链接可能继续有效。需用 reconcile 发现差异并人工核对撤销，对账本身不会撤销权益。
+买家没有回到成功页时无法触发补单。已存在订单的成功页和下载 GET、HEAD 都核验远端交易。下载通过本地 checkout_id 查询原订单，核对本地订单、商品、币种和实付后再查交易。已确认退款或拒付返回 410，查询失败时不读取 R2。远端检查不会改写本地退款账，也无法消除核验与交付之间的时间差，补单后仍需逐笔对账。
 
 ## 合并部署后验收与回滚
+
+仅经主人批准后合并和部署。部署前记录当前生产 Worker 版本以便回滚，部署必须带 `--keep-vars`。本地运行 `node --test --test-name-pattern=workerd test/creem-live.test.mjs` 可验证两个入口拒绝重定向。
 
 先运行 `node scripts/verify-creem-paid-selfheal.mjs`，使用本地 Worker、模拟未付款 checkout 和内存 SQLite，预期 202，无链接，订单和事件均为零。该检查不访问生产。另一个脚本 verify-creem-live-flow.mjs 会创建生产未付款会话，只在获准时运行。
 
