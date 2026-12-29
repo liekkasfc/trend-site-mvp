@@ -15,7 +15,8 @@ const order = { checkout_id: 'ch_one', order_id: 'ord_one', currency: 'USD', pai
 const events = [{ object_id: 'ch_one' }]
 
 async function check(t, { sandbox = false, hooks = [hook], payments = [], orders = [], refunds = [], callbacks = [],
-  mismatch = false, failure = false, noSecret = false, noProductId = false, pagination = p => p, calls = [], urls = [], product = {}, defaultStore = false, transform = body => body } = {}) {
+  mismatch = false, failure = false, noSecret = false, noProductId = false, pagination = p => p, calls = [], urls = [],
+  redirects = [], redirectStatus = 0, product = {}, defaultStore = false, transform = body => body } = {}) {
   const secret = randomUUID()
   const key = randomUUID()
   const token = randomUUID()
@@ -36,6 +37,8 @@ async function check(t, { sandbox = false, hooks = [hook], payments = [], orders
     assert.equal(u.origin, sandbox ? 'https://test-api.creem.io' : 'https://api.creem.io')
     assert.equal(options.headers['x-api-key'], key)
     assert.equal(options.method ?? 'GET', 'GET')
+    redirects.push(options?.redirect)
+    if (redirectStatus) return new Response(null, { status: redirectStatus })
     if (u.pathname === '/v1/webhooks/wh_one/secret') return Response.json({ secret })
     if (failure) return new Response(secret, { status: 403 })
     if (u.pathname === '/v1/products') {
@@ -525,5 +528,32 @@ for (const [name, pagination] of [
     assert.equal(r.ok, false)
     assert.equal(r.creem, null)
     assert.ok(r.errors.some(e => e.includes('pagination')))
+  })
+}
+
+test('Creem requests never use the Workers-unsupported redirect error mode', async t => {
+  const redirects = []
+  const r = await check(t, { redirects })
+  assert.ok(redirects.length > 0)
+  assert.ok(!redirects.includes('error'))
+  assert.deepEqual([...new Set(redirects)], ['manual'])
+  assert.equal(r.ok, true)
+})
+
+for (const status of [301, 302, 307, 308]) {
+  test('redirect response ' + status + ' fails closed instead of being read as data', async t => {
+    const urls = []
+    const r = await check(t, { urls, redirectStatus: status })
+    assert.equal(r.ok, false)
+    assert.equal(r.creem, null)
+    assert.equal(r.webhook.registered, null)
+    assert.equal(r.webhook.secretMatches, null)
+    assert.ok(r.errors.includes('product HTTP ' + status))
+    assert.ok(r.errors.includes('webhooks HTTP ' + status))
+    assert.ok(r.errors.includes('transactions/search HTTP ' + status))
+    assert.ok(r.errors.some(e => e.includes('incomplete list')))
+    assert.ok(!JSON.stringify(r).includes('Creem 店铺报告交易总数为 0'))
+    // A redirect must never be followed, so no upstream URL is requested twice.
+    assert.equal(new Set(urls).size, urls.length)
   })
 }
