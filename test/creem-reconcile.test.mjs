@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { creemLiveReconcile } from '../workers/automiora-api/src/creem-reconcile.ts'
+import { creemLiveReconcile, statusHint } from '../workers/automiora-api/src/creem-reconcile.ts'
 import worker from '../workers/automiora-api/src/index.ts'
 
 const url = 'https://API.automiora.com/v1/creem-live/webhook'
@@ -41,7 +41,7 @@ async function check(t, { sandbox = false, hooks = [hook], payments = [], orders
     if (redirectStatus) return new Response(null, { status: redirectStatus })
     if (u.pathname === '/v1/webhooks/wh_one/secret') return Response.json({ secret })
     if (failure === 'scope') return Response.json({
-      message: 'Missing scope webhooks:read ' + [key, secret, token, 'Bearer xyz', 'sk_live_abcd'].join(' ') + ' required'.repeat(80),
+      message: 'Missing scope webhooks:read invalid token: your key ' + [key, secret, token, 'Bearer xyz', 'sk_live_abcd'].join(' ') + ' required'.repeat(80),
       debug: 'private',
     }, { status: 403 })
     if (failure) return new Response(secret, { status: 403 })
@@ -562,12 +562,21 @@ for (const status of [301, 302, 307, 308]) {
   })
 }
 
-test('403 keeps only bounded status text and cannot establish absence', async t => {
+test('403 emits only a fixed diagnostic and cannot establish absence', async t => {
   const r = await check(t, { failure: 'scope' })
   assert.equal(r.ok, false)
   assert.equal(r.webhook.registered, null)
   const error = r.errors.find(e => e.startsWith('webhooks HTTP 403'))
-  assert.match(error, /missing scope webhooks:read/)
+  assert.equal(error, 'webhooks HTTP 403：missing_scope')
   assert.ok(error.split('：')[1].length <= 200)
-  assert.doesNotMatch(error, /xyz|sk_live|private/)
+  assert.doesNotMatch(error, /xyz|sk_live|private|your key|webhooks:read|required|token/)
+})
+
+test('status hints never echo credentials made of ordinary words', () => {
+  assert.equal(statusHint('invalid token: your key'), 'invalid_key')
+  assert.equal(statusHint('your key'), '')
+  assert.equal(statusHint('missing_scope'), 'missing_scope')
+  assert.equal(statusHint('not found'), 'not_found')
+  assert.equal(statusHint('too many requests'), 'rate_limited')
+  assert.equal(statusHint('internal server error'), 'server_error')
 })

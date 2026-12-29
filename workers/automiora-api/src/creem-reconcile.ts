@@ -31,22 +31,21 @@ function timestamp(value: unknown) {
   return Number.isFinite(date.getTime()) ? date.toISOString() : null
 }
 
-// Never forward arbitrary provider text (even a message field can echo credentials).
-const statusWords = new Set(('a access allowed api authentication authorized bad be can cannot denied does endpoint ' +
-  'error expired failed forbidden for found has have in insufficient invalid is key limit missing needs need no not ' +
-  'of on or permission permissions please product rate read request required requires scope scopes server the this ' +
-  'to token unauthorized valid webhook webhooks with write you your webhooks:read webhooks:write products:read transactions:read').split(' '))
-
+// Only fixed diagnostic codes may cross the provider boundary.
 export function statusHint(raw: string) {
   let value: unknown = raw
   try { value = JSON.parse(raw) } catch { /* plain text */ }
   const body = record(value)
   const message = typeof value === 'string' ? value :
     body.message ?? record(body.error).message ?? body.detail ?? body.error_description ?? body.error
-  const words = (Array.isArray(message) ? message : [message])
-    .filter(v => typeof v === 'string').join(' ').split(/[\s,;'"[\]()]+/)
-  return words.map(word => word.replace(/[.:]$/, '').toLowerCase()).filter(word => statusWords.has(word))
-    .join(' ').slice(0, 200)
+  const text = (Array.isArray(message) ? message : [message])
+    .filter(v => typeof v === 'string').join(' ').toLowerCase().replace(/[_-]+/g, ' ')
+  if (/\b(missing|insufficient|required) scopes?\b|\bscopes? (is )?(missing|required)\b/.test(text)) return 'missing_scope'
+  if (/\binvalid (api )?(key|token)\b/.test(text)) return 'invalid_key'
+  if (/\bnot found\b/.test(text)) return 'not_found'
+  if (/\b(rate limit(ed)?|too many requests)\b/.test(text)) return 'rate_limited'
+  if (/\bserver error\b/.test(text)) return 'server_error'
+  return ''
 }
 
 export function creemClient(mode: Mode, key: string | undefined, errors: string[], signal: AbortSignal) {
