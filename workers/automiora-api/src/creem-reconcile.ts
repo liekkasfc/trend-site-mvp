@@ -1,7 +1,7 @@
 import type { CreemLiveEnv } from './creem-live.ts'
 import type { CreemTestEnv } from './creem-test.ts'
 
-const DEFAULT_LIVE_STORE = 'sto_2f8Q03V1xeBPbsLTm4JCGr'
+export const DEFAULT_LIVE_STORE = 'sto_2f8Q03V1xeBPbsLTm4JCGr'
 const CREEM_LIVE_API = 'https://api.creem.io'
 const CREEM_TEST_API = 'https://test-api.creem.io'
 type Row = Record<string, unknown>
@@ -31,7 +31,25 @@ function timestamp(value: unknown) {
   return Number.isFinite(date.getTime()) ? date.toISOString() : null
 }
 
-function creemClient(mode: Mode, key: string | undefined, errors: string[], signal: AbortSignal) {
+// Never forward arbitrary provider text (even a message field can echo credentials).
+const statusWords = new Set(('a access allowed api authentication authorized bad be can cannot denied does endpoint ' +
+  'error expired failed forbidden for found has have in insufficient invalid is key limit missing needs need no not ' +
+  'of on or permission permissions please product rate read request required requires scope scopes server the this ' +
+  'to token unauthorized valid webhook webhooks with write you your webhooks:read webhooks:write products:read transactions:read').split(' '))
+
+export function statusHint(raw: string) {
+  let value: unknown = raw
+  try { value = JSON.parse(raw) } catch { /* plain text */ }
+  const body = record(value)
+  const message = typeof value === 'string' ? value :
+    body.message ?? record(body.error).message ?? body.detail ?? body.error_description ?? body.error
+  const words = (Array.isArray(message) ? message : [message])
+    .filter(v => typeof v === 'string').join(' ').split(/[\s,;'"[\]()]+/)
+  return words.map(word => word.replace(/[.:]$/, '').toLowerCase()).filter(word => statusWords.has(word))
+    .join(' ').slice(0, 200)
+}
+
+export function creemClient(mode: Mode, key: string | undefined, errors: string[], signal: AbortSignal) {
   async function get(path: string, name: string) {
     if (signal.aborted) return null
     if (!key) {
@@ -44,12 +62,9 @@ function creemClient(mode: Mode, key: string | undefined, errors: string[], sign
       const response = await fetch((mode === 'prod' ? CREEM_LIVE_API : CREEM_TEST_API) + '/v1/' + path, {
         headers: { 'x-api-key': key }, redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
       })
-      if (response.status >= 300 && response.status < 400) {
-        errors.push(name + ' HTTP ' + response.status)
-        return null
-      }
       if (response.ok) return await response.json()
-      errors.push(name + ' HTTP ' + response.status)
+      const hint = statusHint(await response.text().catch(() => ''))
+      errors.push(name + ' HTTP ' + response.status + (hint ? '：' + hint : ''))
     } catch {
       errors.push(name + ' unavailable or invalid JSON')
     }
@@ -117,7 +132,7 @@ async function verifyProduct(client: ReturnType<typeof creemClient>, identity: I
   const productId = configuredProductId(identity.productId)
   if (!productId) return null
   const raw = await client.get('products?product_id=' + encodeURIComponent(productId), 'product')
-  if (raw === null && !errors.includes('product HTTP 404')) {
+  if (raw === null && !errors.some(e => e.startsWith('product HTTP 404'))) {
     errors.push('店铺校验失败，无法读取商品')
     return null
   }

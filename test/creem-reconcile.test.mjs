@@ -40,6 +40,10 @@ async function check(t, { sandbox = false, hooks = [hook], payments = [], orders
     redirects.push(options?.redirect)
     if (redirectStatus) return new Response(null, { status: redirectStatus })
     if (u.pathname === '/v1/webhooks/wh_one/secret') return Response.json({ secret })
+    if (failure === 'scope') return Response.json({
+      message: 'Missing scope webhooks:read ' + [key, secret, token, 'Bearer xyz', 'sk_live_abcd'].join(' ') + ' required'.repeat(80),
+      debug: 'private',
+    }, { status: 403 })
     if (failure) return new Response(secret, { status: 403 })
     if (u.pathname === '/v1/products') {
       assert.equal(u.searchParams.get('product_id'), 'prod_mock')
@@ -557,3 +561,13 @@ for (const status of [301, 302, 307, 308]) {
     assert.equal(new Set(urls).size, urls.length)
   })
 }
+
+test('403 keeps only bounded status text and cannot establish absence', async t => {
+  const r = await check(t, { failure: 'scope' })
+  assert.equal(r.ok, false)
+  assert.equal(r.webhook.registered, null)
+  const error = r.errors.find(e => e.startsWith('webhooks HTTP 403'))
+  assert.match(error, /missing scope webhooks:read/)
+  assert.ok(error.split('：')[1].length <= 200)
+  assert.doesNotMatch(error, /xyz|sk_live|private/)
+})
