@@ -1,0 +1,47 @@
+--- a/planning-kit/index.html
++++ b/planning-kit/index.html
+@@ -7,6 +7,27 @@
+   <link rel="canonical" href="https://automiora.com/planning-kit/">
+   <meta name="description" content="An editable SaaS demo planning kit with storyboard, prompts, review checklist, budget, and a filled example. USD 9.90 one-time.">
+   <title>Automiora SaaS Demo Planning Kit · $9.90</title>
++  <script async src="https://www.googletagmanager.com/gtag/js?id=G-0YDYHQCDQC"></script>
++  <script>
++    window.dataLayer = window.dataLayer || [];
++    function gtag(){dataLayer.push(arguments);}
++    window.gtag = window.gtag || gtag;
++    gtag('js', new Date());
++    const analyticsUrl = new URL('/planning-kit/', window.location.origin);
++    const campaignParams = new URLSearchParams(window.location.search);
++    for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_id', 'utm_term', 'utm_content']) {
++      const value = campaignParams.get(key);
++      if (value) analyticsUrl.searchParams.set(key, value);
++    }
++    const analyticsReferrer = document.referrer ? new URL(document.referrer).origin + '/' : '';
++    gtag('config', 'G-0YDYHQCDQC', {
++      page_title: 'Automiora SaaS Demo Planning Kit · $9.90',
++      page_path: '/planning-kit/',
++      page_location: analyticsUrl.href,
++      page_referrer: analyticsReferrer,
++      send_page_view: true
++    });
++  </script>
+   <style>
+     :root{font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:#e9f0ec;background:#10221f}
+     *{box-sizing:border-box}body{margin:0}a{color:#9de3ba}.wrap{max-width:1040px;margin:auto;padding:0 24px}
+@@ -58,6 +79,16 @@
+     button.addEventListener('click', async () => {
+       button.disabled = true;
+       status.textContent = 'Opening secure checkout…';
++      if (typeof window.gtag === 'function') {
++        window.gtag('event', 'asset_cta_click', {
++          page_path: '/planning-kit/',
++          page_title: 'Automiora SaaS Demo Planning Kit · $9.90',
++          page_location: analyticsUrl.href,
++          page_referrer: analyticsReferrer,
++          event_label: 'Buy the planning kit',
++          cta_title: 'Automiora SaaS Demo Planning Kit'
++        });
++      }
+       try {
+         const response = await fetch('https://api.automiora.com/v1/creem-live/checkouts', { method: 'POST' });
+         const data = await response.json();
