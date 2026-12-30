@@ -6,9 +6,9 @@ const CREEM_LIVE_API = 'https://api.creem.io'
 const CREEM_TEST_API = 'https://test-api.creem.io'
 type Row = Record<string, unknown>
 type Mode = 'prod' | 'test'
-type Order = { checkout_id: string, order_id: string, currency: string, paid_minor: number, refunded_minor: number, delivery_count: number }
+type Order = { price_minor: number | null, checkout_id: string, order_id: string, currency: string, paid_minor: number, refunded_minor: number, delivery_count: number }
 type Refund = Pick<Order, 'checkout_id' | 'currency'> & { amount_minor: number }
-// Creem names the money fields amount_paid and amount; amount is the gross total and may include tax.
+// Prefer amount_paid. For exclusive prices amount alone excludes tax.
 type AmountSource = 'amount_paid' | 'amount'
 
 function record(value: unknown): Row {
@@ -238,14 +238,19 @@ async function ledger(db: D1Database, prefix: string, signal: AbortSignal) {
     if ((result.success !== undefined && !result.success) || !Array.isArray(result.results)) throw new Error('D1 read failed')
     return result.results
   }
-  const orders = await read<Order>('select checkout_id, order_id, currency, paid_minor, refunded_minor, delivery_count from ' + prefix + '_orders')
+  const price = prefix === 'creem_live' ? 'price_minor' : 'null as price_minor'
+  const orders = await read<Order>('select checkout_id, order_id, currency, paid_minor, refunded_minor, delivery_count, ' + price + ' from ' + prefix + '_orders')
   const refunds = await read<Refund>('select checkout_id, currency, amount_minor from ' + prefix + '_refunds')
   const events = await read<{ object_id: string }>("select object_id from " + prefix + "_events where event_type = 'checkout.completed'")
   const ordersByCurrency = [...new Set(orders.map(o => o.currency))].map(currency => {
     const group = orders.filter(o => o.currency === currency)
+    const paidMinor = group.reduce((n, o) => n + o.paid_minor, 0)
+    const refundedMinor = group.reduce((n, o) => n + o.refunded_minor, 0)
     return {
-      currency, orders: group.length, paidMinor: group.reduce((n, o) => n + o.paid_minor, 0),
-      refundedMinor: group.reduce((n, o) => n + o.refunded_minor, 0),
+      currency, orders: group.length, paidMinor, refundedMinor,
+      // Taxes are collections, not revenue. The sandbox has no pre-tax price column.
+      net_collected_minor: paidMinor - refundedMinor,
+      revenue_minor: group.every(o => o.price_minor != null) ? group.reduce((n, o) => n + o.price_minor!, 0) : null,
       deliveries: group.reduce((n, o) => n + o.delivery_count, 0),
     }
   })
@@ -341,7 +346,8 @@ function compare(local: Awaited<ReturnType<typeof ledger>>, remote: ReturnType<t
   })
   const amountMismatches = remote.paid.flatMap(p => {
     const o = p.checkoutId ? orders.get(p.checkoutId) : undefined
-    if (!o || o.paid_minor === p.paidMinor) return []
+    // Currency differences already go to paymentDifferences for manual review.
+    if (!o || o.currency !== p.currency || o.paid_minor === p.paidMinor) return []
     return [{
       checkoutId: p.checkoutId, orderId: p.orderId, currency: p.currency,
       localPaidMinor: o.paid_minor, creemMinor: p.paidMinor, source: p.amountSource,
