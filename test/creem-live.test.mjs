@@ -277,6 +277,19 @@ test('existing webhook entitlement keeps its token and local refund wins', async
   assert.equal(send.mock.callCount(), 0)
 })
 
+test('pending checkout without an order shows the payment pending message', async t => {
+  const buyer = returningBuyer(t)
+  buyer.checkout.status = 'pending'
+  delete buyer.checkout.order
+  const result = await buyer.visit()
+  assert.equal(result.status, 202)
+  const body = await result.text()
+  assert.ok(body.includes('Payment is not complete yet.'))
+  assert.doesNotMatch(body, /Missing required order details|creem-live\/deliver/)
+  assert.deepEqual(buyer.rows(), [])
+  assert.deepEqual(buyer.events(), [])
+})
+
 test('unpaid checkout cannot create local orders or events', async t => {
   const buyer = returningBuyer(t)
   buyer.checkout.status = 'pending'

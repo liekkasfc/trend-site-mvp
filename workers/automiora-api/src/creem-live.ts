@@ -51,6 +51,7 @@ function discounted(checkout: RecordValue, order: RecordValue) {
 }
 
 function orderProblem(checkout: RecordValue) {
+  if (checkout.status === 'pending') return 'Payment is not complete yet.'
   const order = record(checkout.order)
   const product = record(checkout.product)
   if (discounted(checkout, order)) return 'Discounted order requires manual review.'
@@ -59,7 +60,7 @@ function orderProblem(checkout: RecordValue) {
     product.id, product.price, product.currency, product.tax_mode, product.billing_type].some(v => v == null)) {
     return 'Missing required order details. Please contact support for manual review.'
   }
-  if (checkout.status === 'pending' || order.status === 'pending') return 'Payment is not complete yet.'
+  if (order.status === 'pending') return 'Payment is not complete yet.'
   return 'Order verification failed. Please contact support for manual review.'
 }
 
